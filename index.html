@@ -626,8 +626,11 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold mb-1" for="sNtfyTopic">Instant Push Alert (ntfy.sh topic, optional)</label>
-          <input id="sNtfyTopic" type="text" placeholder="e.g., sunshine-pt-alerts" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold" for="sNtfyTopic">Instant Push Alert (ntfy.sh topic)</label>
+            <button id="btnTestNtfy" type="button" class="text-xs font-semibold text-jw-purple dark:text-purple-300 underline">Send Test Alert</button>
+          </div>
+          <input id="sNtfyTopic" type="text" placeholder="sunshine-pt" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
         </div>
 
         <div>
@@ -990,8 +993,8 @@
       function buildSmsHref(phone, message) {
         const p = cleanPhone(phone);
         return p
-          ? `sms:${p}?&body=${encodeURIComponent(message)}`
-          : `sms:?&body=${encodeURIComponent(message)}`;
+          ? `sms:${p}?body=${encodeURIComponent(message)}`
+          : `sms:?body=${encodeURIComponent(message)}`;
       }
 
       function buildWhatsAppHref(phone, message) {
@@ -1360,12 +1363,10 @@
             const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
             const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
             const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
-            await fetch(`https://ntfy.sh/${cleanTopic}`, {
+            const ntfyTitle = encodeURIComponent(`Talk ${statusUpper}: ${activeInvite.sp}`);
+            const ntfyTags = decision === 'accepted' ? 'white_check_mark' : 'x';
+            await fetch(`https://ntfy.sh/${cleanTopic}?title=${ntfyTitle}&tags=${ntfyTags}`, {
               method: 'POST',
-              headers: {
-                'Title': `Talk ${statusUpper}: ${activeInvite.sp}`,
-                'Tags': decision === 'accepted' ? 'white_check_mark' : 'x'
-              },
               body: pushBody
             });
             sentNtfy = true;
@@ -1718,6 +1719,7 @@
       async function init() {
         initPwaManifest();
         settings = Object.assign(settings, loadStorage(STORAGE_SETTINGS, {}));
+        if (!settings.ntfyTopic) settings.ntfyTopic = DEFAULT_NTFY;
         speakerPrefs = Object.assign(speakerPrefs, loadStorage(STORAGE_SPEAKER_PREFS, {}));
         speakerTalks = loadStorage(STORAGE_SPEAKER_TALKS, []);
         brothers = loadStorage(STORAGE_BROTHERS, []);
@@ -1977,23 +1979,11 @@
           parseDeckhandEmail(document.getElementById('deckhandInput').value);
         });
 
-        document.getElementById('inviteForm').addEventListener('submit', async (e) => {
+        document.getElementById('inviteForm').addEventListener('submit', (e) => {
           e.preventDefault();
           const payload = getFormPayload();
           if (document.getElementById('chkSaveBrother').checked && payload.sp && payload.sph) {
             saveOrUpdateBrother(payload.sp, document.getElementById('fSpeakerPhone').value.trim());
-          }
-
-          if (settings.ghToken) {
-            const saved = await saveGitHubTalks((talks) => {
-              const idx = talks.findIndex(t => t.id === payload.id);
-              const record = { ...payload, status: 'pending' };
-              delete record.ghToken;
-              if (idx !== -1) talks[idx] = record;
-              else talks.unshift(record);
-              return talks;
-            });
-            if (saved) showToast('Saved to GitHub talks.json!');
           }
 
           const url = buildInviteUrl(payload);
@@ -2010,8 +2000,21 @@
           document.getElementById('waMessagePreview').value = msg;
           updateShareHrefs();
 
+          if (settings.ghToken) {
+            saveGitHubTalks((talks) => {
+              const idx = talks.findIndex(t => t.id === payload.id);
+              const record = { ...payload, status: 'pending' };
+              delete record.ghToken;
+              if (idx !== -1) talks[idx] = record;
+              else talks.unshift(record);
+              return talks;
+            }).then((saved) => {
+              if (saved) showToast('Saved to GitHub talks.json!');
+            });
+          }
+
           if (document.getElementById('chkAutoOpenSms').checked) {
-            window.location.href = buildSmsHref(payload.sph, msg);
+            document.getElementById('btnSendSms').click();
           }
         });
 
@@ -2097,6 +2100,19 @@
         document.getElementById('btnOpenSettingsInline').addEventListener('click', openSettings);
         document.getElementById('btnCloseSettings').addEventListener('click', () => modal.classList.add('hidden'));
         document.getElementById('btnCancelSettings').addEventListener('click', () => modal.classList.add('hidden'));
+        document.getElementById('btnTestNtfy').addEventListener('click', async () => {
+          const topic = (document.getElementById('sNtfyTopic').value.trim() || DEFAULT_NTFY).replace(/[^a-zA-Z0-9_-]/g, '');
+          try {
+            const res = await fetch(`https://ntfy.sh/${topic}?title=${encodeURIComponent('Test Alert')}&tags=bell`, {
+              method: 'POST',
+              body: 'Public Talk RSVP notifications are working!'
+            });
+            showToast(res.ok ? `Test alert sent to ntfy.sh/${topic}!` : 'Failed to send test alert.');
+          } catch (e) {
+            showToast('Could not reach ntfy.sh.');
+          }
+        });
+
         document.getElementById('btnSaveSettings').addEventListener('click', () => {
           settings.ghRepo = document.getElementById('sGhRepo').value.trim() || DEFAULT_REPO;
           settings.ghToken = document.getElementById('sGhToken').value.trim();
