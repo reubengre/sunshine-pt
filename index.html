@@ -650,6 +650,7 @@
     (function () {
       const COORD_PASSWORD = ['jwkh', '3020'].join('');
       const DEFAULT_REPO = 'reubengre/sunshine-pt';
+      const DEFAULT_NTFY = 'sunshine-pt';
       const STORAGE_SETTINGS = 'jw_talk_rsvp_settings_v1';
       const STORAGE_SPEAKER_PREFS = 'jw_talk_rsvp_speaker_prefs_v1';
       const STORAGE_SPEAKER_TALKS = 'jw_talk_rsvp_speaker_talks_v1';
@@ -664,7 +665,7 @@
         baseUrl: '',
         ghRepo: DEFAULT_REPO,
         ghToken: '',
-        ntfyTopic: ''
+        ntfyTopic: DEFAULT_NTFY
       };
 
       let speakerPrefs = {
@@ -1309,7 +1310,7 @@
 
         const ghToken = activeInvite.ghToken || settings.ghToken;
         const ghRepo = activeInvite.ghRepo || settings.ghRepo || DEFAULT_REPO;
-        const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic;
+        const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic || DEFAULT_NTFY;
         const notifyStatus = document.getElementById('spNotifyStatus');
 
         if (!ghToken && !ntfyTopic) {
