@@ -1,6 +1,6 @@
 {
-  "name": "Public Talk Schedule & RSVP",
-  "short_name": "Talk RSVP",
+  "name": "Sunshine Talk",
+  "short_name": "Sunshine Talk",
   "description": "Accept or decline congregation public talk assignments.",
   "start_url": "./",
   "scope": "./",
