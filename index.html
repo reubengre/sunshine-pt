@@ -260,7 +260,7 @@
         </div>
       </div>
 
-      <!-- Saved Talks on This Device (Multi-Talk Switcher, Deduplicated) -->
+      <!-- Saved Talks on This Device (Deduplicated) -->
       <div id="speakerSavedSection" class="hidden bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-5 jw-shadow">
         <div class="flex items-center justify-between mb-3">
           <h3 class="font-serif-title text-base font-bold">My Talk Invitations (<span id="speakerSavedCount">0</span>)</h3>
@@ -269,7 +269,7 @@
         <div id="speakerSavedList" class="divide-y divide-jw-border dark:divide-jw-darkBorder"></div>
       </div>
 
-      <!-- Optional Quick Link to Outgoing Talks (when enabled in Speaker Settings) -->
+      <!-- Quick Link to Outgoing Talks (when enabled in Speaker Settings) -->
       <div id="speakerOutgoingBanner" class="hidden bg-jw-purpleSoft/70 dark:bg-jw-purple/20 border border-jw-purple/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2 text-jw-purple dark:text-purple-200 font-medium">
           <i data-lucide="calendar-days" class="w-4 h-4 shrink-0"></i>
@@ -287,7 +287,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 class="font-serif-title text-lg font-bold">All Outgoing Talks</h2>
-            <p class="text-xs text-jw-muted dark:text-jw-darkMuted">Upcoming outgoing public talk assignments for the congregation.</p>
+            <p class="text-xs text-jw-muted dark:text-jw-darkMuted">Live congregation outgoing public talk schedule from GitHub.</p>
           </div>
           <div class="flex items-center gap-2">
             <button id="btnRefreshOutgoing" type="button" class="px-3 py-1.5 rounded-lg border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-semibold inline-flex items-center gap-1.5">
@@ -316,8 +316,13 @@
         <div class="flex items-center gap-2 text-jw-purple dark:text-purple-200 font-semibold">
           <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
           <span>Coordinator</span>
+          <span id="syncBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-jw-purpleSoft dark:bg-jw-purple/30 text-jw-purple dark:text-purple-200">Local</span>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnSyncNow" type="button" class="px-2.5 py-1.5 rounded-lg bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors inline-flex items-center gap-1">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            Sync
+          </button>
           <button id="btnManageBrothersTop" type="button" class="px-3 py-1.5 rounded-lg bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors inline-flex items-center gap-1.5">
             <i data-lucide="users" class="w-3.5 h-3.5"></i>
             Brothers (<span id="brothersCountBadge">0</span>)
@@ -479,7 +484,7 @@
     </section>
   </main>
 
-  <!-- Public Speaker Settings Modal (Available to All Speakers) -->
+  <!-- Public Speaker Settings Modal -->
   <div id="speakerSettingsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl max-w-md w-full p-6 jw-shadow animate-fade-up">
       <div class="flex items-center justify-between mb-4">
@@ -497,14 +502,6 @@
           </div>
           <input id="spShowOutgoingToggle" type="checkbox" class="w-4 h-4 rounded border-jw-border text-jw-purple focus:ring-jw-purple" />
         </label>
-
-        <div>
-          <label class="block text-xs font-semibold mb-1" for="spFeedUrlInput">Outgoing Talks Schedule URL (optional)</label>
-          <input id="spFeedUrlInput" type="url" placeholder="Google Apps Script or Published Sheet URL" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-xs sm:text-sm" />
-          <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-1">
-            Auto-filled when provided by your coordinator, or paste your congregation's schedule link.
-          </p>
-        </div>
 
         <div class="flex justify-end gap-2 pt-2">
           <button id="btnCancelSpeakerSettings" type="button" class="px-4 py-2 rounded-xl border border-jw-border dark:border-jw-darkBorder text-xs font-medium">Cancel</button>
@@ -599,6 +596,24 @@
       </div>
 
       <div class="space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-jw-purpleSoft/70 dark:bg-jw-purple/20 border border-jw-purple/25 space-y-3">
+          <div class="text-xs font-semibold text-jw-purple dark:text-purple-200 flex items-center gap-1.5">
+            <i data-lucide="database" class="w-4 h-4"></i>
+            Centralized GitHub Sync (talks.json)
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sGhRepo">GitHub Repository (owner/repo)</label>
+            <input id="sGhRepo" type="text" placeholder="reubengre/sunshine-pt" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sGhToken">GitHub Personal Access Token (Fine-grained)</label>
+            <input id="sGhToken" type="password" placeholder="Paste token with Contents: Read & Write" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
+            <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-1">
+              Syncs talks &amp; Accept/Decline status to <code class="font-mono">talks.json</code> across all devices and enables short <code class="font-mono">?id=...</code> links.
+            </p>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold mb-1" for="sCoordName">Your Name</label>
@@ -610,27 +625,9 @@
           </div>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-3">
-          <div class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-            <i data-lucide="bell-ring" class="w-4 h-4"></i>
-            Notifications &amp; Outgoing Talks Feed
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold mb-1" for="sNtfyTopic">Phone Push Alert (ntfy.sh topic)</label>
-            <input id="sNtfyTopic" type="text" placeholder="e.g., sunshine-pt-alerts" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold mb-1" for="sWebhookUrl">Google Apps Script URL (Notifications + Outgoing Talks)</label>
-            <input id="sWebhookUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
-            <div class="flex items-center justify-between gap-2 mt-1.5">
-              <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted">Emails you, logs to Google Sheets, &amp; serves Outgoing Talks.</p>
-              <button id="btnCopyGasCode" type="button" class="text-[11px] font-semibold text-jw-purple dark:text-purple-300 underline shrink-0">
-                Copy Script
-              </button>
-            </div>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1" for="sNtfyTopic">Instant Push Alert (ntfy.sh topic, optional)</label>
+          <input id="sNtfyTopic" type="text" placeholder="e.g., sunshine-pt-alerts" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
         </div>
 
         <div>
@@ -652,6 +649,7 @@
   <script>
     (function () {
       const COORD_PASSWORD = ['jwkh', '3020'].join('');
+      const DEFAULT_REPO = 'reubengre/sunshine-pt';
       const STORAGE_SETTINGS = 'jw_talk_rsvp_settings_v1';
       const STORAGE_SPEAKER_PREFS = 'jw_talk_rsvp_speaker_prefs_v1';
       const STORAGE_SPEAKER_TALKS = 'jw_talk_rsvp_speaker_talks_v1';
@@ -664,13 +662,13 @@
         coordName: 'Talk Coordinator',
         coordPhone: '',
         baseUrl: '',
-        webhookUrl: '',
+        ghRepo: DEFAULT_REPO,
+        ghToken: '',
         ntfyTopic: ''
       };
 
       let speakerPrefs = {
-        showOutgoing: false,
-        feedUrl: ''
+        showOutgoing: false
       };
 
       let speakerTalks = [];
@@ -762,14 +760,77 @@
         return new TextDecoder().decode(bytes);
       }
 
-      function extractGasId(url) {
-        const m = (url || '').match(/\/macros\/s\/([^/]+)\/exec/);
-        return m ? m[1] : '';
+      // GitHub Centralized talks.json API helpers
+      async function fetchGitHubTalks(repoOverride) {
+        const repo = (repoOverride || settings.ghRepo || DEFAULT_REPO).trim();
+        try {
+          const res = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json?t=${Date.now()}`, {
+            headers: settings.ghToken ? { 'Authorization': `Bearer ${settings.ghToken}` } : {}
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+            const arr = JSON.parse(jsonStr);
+            return { talks: Array.isArray(arr) ? arr : [], sha: data.sha };
+          }
+        } catch (e) {}
+        try {
+          const res2 = await fetch(`./talks.json?t=${Date.now()}`);
+          if (res2.ok) {
+            const arr2 = await res2.json();
+            return { talks: Array.isArray(arr2) ? arr2 : [], sha: null };
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      async function saveGitHubTalks(mutatorFn, tokenOverride, repoOverride) {
+        const token = (tokenOverride || settings.ghToken || '').trim();
+        const repo = (repoOverride || settings.ghRepo || DEFAULT_REPO).trim();
+        if (!token || !repo) return false;
+
+        try {
+          let sha = null;
+          let talks = [];
+          const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json?t=${Date.now()}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (getRes.ok) {
+            const data = await getRes.json();
+            sha = data.sha;
+            const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+            const parsed = JSON.parse(jsonStr);
+            if (Array.isArray(parsed)) talks = parsed;
+          }
+
+          const updated = mutatorFn(talks);
+          const jsonBytes = new TextEncoder().encode(JSON.stringify(updated, null, 2));
+          let bin = '';
+          jsonBytes.forEach(b => { bin += String.fromCharCode(b); });
+          const contentB64 = btoa(bin);
+
+          const body = {
+            message: 'Update talks.json RSVP',
+            content: contentB64
+          };
+          if (sha) body.sha = sha;
+
+          const putRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json`, {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+          return putRes.ok;
+        } catch (e) {
+          return false;
+        }
       }
 
       function encodeInvite(obj) {
         const clean = v => String(v || '').replace(/\|/g, ' ');
-        const gasId = extractGasId(obj.wh);
         const fields = [
           clean(obj.id),
           clean(obj.sp),
@@ -781,7 +842,8 @@
           clean(obj.l),
           clean(obj.n),
           clean(obj.ntfy),
-          clean(gasId || (!gasId ? obj.wh : '')),
+          clean(obj.ghRepo),
+          clean(obj.ghToken),
           clean(obj.cn),
           clean(obj.cp)
         ];
@@ -794,10 +856,6 @@
           const raw = fromBase64Url(str);
           if (raw.startsWith('{')) return JSON.parse(raw);
           const p = raw.split('|');
-          const gasOrUrl = p[10] || '';
-          const wh = gasOrUrl.startsWith('http')
-            ? gasOrUrl
-            : (gasOrUrl ? `https://script.google.com/macros/s/${gasOrUrl}/exec` : '');
           return {
             id: p[0] || '',
             sp: p[1] || '',
@@ -809,16 +867,16 @@
             l: p[7] || '',
             n: p[8] || '',
             ntfy: p[9] || '',
-            wh,
-            cn: p[11] || '',
-            cp: p[12] || ''
+            ghRepo: p[10] || '',
+            ghToken: p[11] || '',
+            cn: p[12] || '',
+            cp: p[13] || ''
           };
         } catch (e) {
           return null;
         }
       }
 
-      // Deduplicate speaker talks by ID or natural talk key (no stacking or repeating!)
       function talkKey(t) {
         return [
           (t.sp || '').trim().toLowerCase(),
@@ -838,8 +896,8 @@
           speakerTalks[idx] = {
             ...existing,
             ...invite,
-            status: existing.status || invite.status || 'pending',
-            replyNote: existing.replyNote || invite.replyNote || ''
+            status: invite.status && invite.status !== 'pending' ? invite.status : (existing.status || 'pending'),
+            replyNote: invite.replyNote || existing.replyNote || ''
           };
           saveStorage(STORAGE_SPEAKER_TALKS, speakerTalks);
           return speakerTalks[idx];
@@ -916,6 +974,9 @@
         const base = (settings.baseUrl && settings.baseUrl.trim())
           ? settings.baseUrl.trim().split('?')[0].split('#')[0]
           : window.location.href.split('?')[0].split('#')[0];
+        if (settings.ghToken && !payload.ghToken) {
+          return `${base}?id=${encodeURIComponent(payload.id)}`;
+        }
         return `${base}?t=${encodeInvite(payload)}`;
       }
 
@@ -1007,6 +1068,15 @@
         menuCoordLabel.textContent = isCoordUnlocked ? 'Coordinator Portal' : 'Coordinator Login';
 
         document.getElementById('speakerOutgoingBanner').classList.toggle('hidden', !speakerPrefs.showOutgoing);
+
+        const badge = document.getElementById('syncBadge');
+        if (settings.ghToken && settings.ghRepo) {
+          badge.textContent = 'GitHub Synced';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300';
+        } else {
+          badge.textContent = 'Local';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-jw-purpleSoft dark:bg-jw-purple/30 text-jw-purple dark:text-purple-200';
+        }
       }
 
       function closeMenu() {
@@ -1044,6 +1114,7 @@
           coordView.classList.remove('hidden');
           document.getElementById('previewBanner').classList.add('hidden');
           isPreview = false;
+          syncHistoryFromGitHub();
         } else if (mode === 'outgoing') {
           outgoingView.classList.remove('hidden');
           loadOutgoingTalks();
@@ -1053,6 +1124,17 @@
         }
         updateMenuState();
         if (window.lucide) lucide.createIcons();
+      }
+
+      async function syncHistoryFromGitHub() {
+        const res = await fetchGitHubTalks();
+        if (!res || !Array.isArray(res.talks)) return;
+        const remote = res.talks;
+        if (remote.length > 0) {
+          history = remote;
+          saveStorage(STORAGE_HISTORY, history);
+          renderHistory();
+        }
       }
 
       function renderSpeakerSavedList() {
@@ -1225,26 +1307,56 @@
 
         updateSpeakerStatusUI(decision, note);
 
-        const webhook = activeInvite.wh || settings.webhookUrl;
+        const ghToken = activeInvite.ghToken || settings.ghToken;
+        const ghRepo = activeInvite.ghRepo || settings.ghRepo || DEFAULT_REPO;
         const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic;
         const notifyStatus = document.getElementById('spNotifyStatus');
 
-        if (!webhook && !ntfyTopic) {
-          notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Response saved. Tap WhatsApp Coordinator if needed.</span>';
+        if (!ghToken && !ntfyTopic) {
+          notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Saved on this device. Tap WhatsApp Coordinator to notify them.</span>';
           if (window.lucide) lucide.createIcons();
           return;
         }
 
-        notifyStatus.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin shrink-0"></i><span>Notifying coordinator...</span>';
+        notifyStatus.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin shrink-0"></i><span>Syncing response...</span>';
         if (window.lucide) lucide.createIcons();
 
-        const talkSummary = `${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
-        const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
-        const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
-        let sentAny = false;
+        let syncedGitHub = false;
+        let sentNtfy = false;
+
+        if (ghToken && !isPreview) {
+          syncedGitHub = await saveGitHubTalks((talks) => {
+            const key = talkKey(activeInvite);
+            const tIdx = talks.findIndex(t => (activeInvite.id && t.id === activeInvite.id) || talkKey(t) === key);
+            if (tIdx !== -1) {
+              talks[tIdx].status = decision;
+              talks[tIdx].replyNote = note;
+              talks[tIdx].respondedAt = new Date().toISOString();
+            } else {
+              talks.unshift({
+                id: activeInvite.id,
+                sp: activeInvite.sp,
+                tn: activeInvite.tn,
+                tt: activeInvite.tt,
+                d: activeInvite.d,
+                tm: activeInvite.tm,
+                c: activeInvite.c,
+                l: activeInvite.l,
+                n: activeInvite.n,
+                status: decision,
+                replyNote: note,
+                respondedAt: new Date().toISOString()
+              });
+            }
+            return talks;
+          }, ghToken, ghRepo);
+        }
 
         if (ntfyTopic) {
           try {
+            const talkSummary = `${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
+            const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
+            const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
             const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
             const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
             await fetch(`https://ntfy.sh/${cleanTopic}`, {
@@ -1255,92 +1367,30 @@
               },
               body: pushBody
             });
-            sentAny = true;
+            sentNtfy = true;
           } catch (e) {}
         }
 
-        if (webhook) {
-          try {
-            await fetch(webhook, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                id: activeInvite.id,
-                speaker: activeInvite.sp,
-                talkNumber: activeInvite.tn,
-                talkTitle: activeInvite.tt,
-                date: activeInvite.d,
-                time: activeInvite.tm,
-                congregation: activeInvite.c,
-                status: decision,
-                note: note,
-                respondedAt: new Date().toISOString()
-              })
-            });
-            sentAny = true;
-          } catch (e) {}
-        }
-
-        if (sentAny) {
-          notifyStatus.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Coordinator has been notified!</span>';
+        if (syncedGitHub || sentNtfy) {
+          notifyStatus.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced! Coordinator can now see your response.</span>';
         } else {
-          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not reach notification service.</span>';
+          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub. Tap WhatsApp Coordinator below.</span>';
         }
         if (window.lucide) lucide.createIcons();
       }
 
       async function loadOutgoingTalks() {
         const container = document.getElementById('outgoingContent');
-        const feedUrl = (speakerPrefs.feedUrl || settings.webhookUrl || '').trim();
-
-        if (!feedUrl) {
-          // Fallback: if coordinator has local history on this device, show it; otherwise prompt to set feed URL
-          if (history.length > 0) {
-            outgoingTalks = history.map(h => ({
-              speaker: h.sp,
-              talkNumber: h.tn,
-              talkTitle: h.tt,
-              date: h.d,
-              time: h.tm,
-              congregation: h.c,
-              status: h.status || 'pending'
-            }));
-            renderOutgoingList();
-          } else {
-            container.innerHTML = `
-              <div class="py-8 text-center text-xs text-jw-muted dark:text-jw-darkMuted space-y-2">
-                <p>No Outgoing Talks Schedule URL is set yet.</p>
-                <p>Open <strong>⋮ → Settings</strong> to paste your congregation's schedule link.</p>
-              </div>
-            `;
-          }
-          return;
-        }
-
         container.innerHTML = '<div class="py-8 text-center text-xs text-jw-muted dark:text-jw-darkMuted">Loading outgoing talks...</div>';
-        try {
-          const res = await fetch(feedUrl);
-          const text = await res.text();
-          if (text.trim().startsWith('[') || text.trim().startsWith('{')) {
-            const parsed = JSON.parse(text);
-            outgoingTalks = Array.isArray(parsed) ? parsed : (parsed.talks || []);
-          } else {
-            // Simple CSV fallback
-            const rows = text.trim().split('\n').map(r => r.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
-            outgoingTalks = rows.slice(1).filter(r => r.length >= 4).map(r => ({
-              speaker: r[1] || r[0],
-              talkNumber: r[2] || '',
-              talkTitle: r[3] || '',
-              date: r[4] || '',
-              time: r[5] || '',
-              congregation: r[6] || '',
-              status: r[7] || 'scheduled'
-            }));
-          }
+        const res = await fetchGitHubTalks();
+        if (res && Array.isArray(res.talks)) {
+          outgoingTalks = res.talks;
           renderOutgoingList();
-        } catch (e) {
-          container.innerHTML = '<div class="py-8 text-center text-xs text-rose-600 dark:text-rose-400">Could not load schedule feed. Check the URL in Settings.</div>';
+        } else if (history.length > 0) {
+          outgoingTalks = history;
+          renderOutgoingList();
+        } else {
+          container.innerHTML = '<div class="py-8 text-center text-xs text-jw-muted dark:text-jw-darkMuted">No outgoing talks found yet.</div>';
         }
       }
 
@@ -1349,7 +1399,7 @@
         const q = (document.getElementById('outgoingSearch').value || '').trim().toLowerCase();
         const filtered = outgoingTalks.filter(t => {
           if (!q) return true;
-          return [t.speaker, t.talkTitle, t.talkNumber, t.congregation, t.date].some(v => String(v || '').toLowerCase().includes(q));
+          return [t.sp, t.tt, t.tn, t.c, t.d].some(v => String(v || '').toLowerCase().includes(q));
         });
 
         if (filtered.length === 0) {
@@ -1369,14 +1419,14 @@
             <div class="py-3 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-semibold text-sm">${escapeHtml(t.speaker || 'TBA')}</span>
+                  <span class="font-semibold text-sm">${escapeHtml(t.sp || 'TBA')}</span>
                   <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${badgeCls}">${escapeHtml(st)}</span>
                 </div>
                 <div class="text-xs text-jw-muted dark:text-jw-darkMuted mt-0.5 truncate">
-                  ${t.talkNumber ? '#' + escapeHtml(t.talkNumber) + ' — ' : ''}${escapeHtml(t.talkTitle)}
+                  ${t.tn ? '#' + escapeHtml(t.tn) + ' — ' : ''}${escapeHtml(t.tt)}
                 </div>
                 <div class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-0.5">
-                  ${formatDisplayDate(t.date, t.time)} • ${escapeHtml(t.congregation)}
+                  ${formatDisplayDate(t.d, t.tm)} • ${escapeHtml(t.c)}
                 </div>
               </div>
             </div>
@@ -1582,7 +1632,8 @@
           n: document.getElementById('fNotes').value.trim(),
           cn: settings.coordName === 'Talk Coordinator' ? '' : settings.coordName,
           cp: cleanPhone(settings.coordPhone),
-          wh: settings.webhookUrl || '',
+          ghRepo: settings.ghRepo || DEFAULT_REPO,
+          ghToken: settings.ghToken || '',
           ntfy: settings.ntfyTopic || ''
         };
       }
@@ -1663,7 +1714,7 @@
         return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
       }
 
-      function init() {
+      async function init() {
         initPwaManifest();
         settings = Object.assign(settings, loadStorage(STORAGE_SETTINGS, {}));
         speakerPrefs = Object.assign(speakerPrefs, loadStorage(STORAGE_SPEAKER_PREFS, {}));
@@ -1682,14 +1733,29 @@
 
         const params = new URLSearchParams(window.location.search);
         const token = params.get('t');
+        const talkId = params.get('id');
+
         if (token) {
           const decoded = decodeInvite(token);
           if (decoded && decoded.tt) {
-            activeInvite = upsertSpeakerTalk(decoded);
-            if (decoded.wh && !speakerPrefs.feedUrl) {
-              speakerPrefs.feedUrl = decoded.wh;
-              saveStorage(STORAGE_SPEAKER_PREFS, speakerPrefs);
+            if (decoded.ghToken) {
+              const res = await fetchGitHubTalks(decoded.ghRepo);
+              if (res && Array.isArray(res.talks)) {
+                const remoteMatch = res.talks.find(t => t.id === decoded.id);
+                if (remoteMatch) {
+                  decoded.status = remoteMatch.status || decoded.status;
+                  decoded.replyNote = remoteMatch.replyNote || decoded.replyNote;
+                }
+              }
             }
+            activeInvite = upsertSpeakerTalk(decoded);
+          }
+          switchView('speaker');
+        } else if (talkId) {
+          const res = await fetchGitHubTalks();
+          if (res && Array.isArray(res.talks)) {
+            const found = res.talks.find(t => t.id === talkId);
+            if (found) activeInvite = upsertSpeakerTalk(found);
           }
           switchView('speaker');
         } else if (isCoordUnlocked) {
@@ -1702,7 +1768,6 @@
         renderHistory();
         updateMenuState();
 
-        // Speaker Saved Talks list actions
         document.getElementById('speakerSavedList').addEventListener('click', (e) => {
           const btn = e.target.closest('button[data-sp-action]');
           if (!btn) return;
@@ -1726,11 +1791,9 @@
           }
         });
 
-        // Public Speaker Settings Modal
         const spSettingsModal = document.getElementById('speakerSettingsModal');
         function openSpeakerSettings() {
           document.getElementById('spShowOutgoingToggle').checked = !!speakerPrefs.showOutgoing;
-          document.getElementById('spFeedUrlInput').value = speakerPrefs.feedUrl || settings.webhookUrl || '';
           spSettingsModal.classList.remove('hidden');
         }
         document.getElementById('menuItemSpeakerSettings').addEventListener('click', () => {
@@ -1741,14 +1804,12 @@
         document.getElementById('btnCancelSpeakerSettings').addEventListener('click', () => spSettingsModal.classList.add('hidden'));
         document.getElementById('btnSaveSpeakerSettings').addEventListener('click', () => {
           speakerPrefs.showOutgoing = document.getElementById('spShowOutgoingToggle').checked;
-          speakerPrefs.feedUrl = document.getElementById('spFeedUrlInput').value.trim();
           saveStorage(STORAGE_SPEAKER_PREFS, speakerPrefs);
           spSettingsModal.classList.add('hidden');
           updateMenuState();
           showToast('Settings saved!');
         });
 
-        // Outgoing Talks navigation & search
         document.getElementById('menuItemMyTalks').addEventListener('click', () => {
           closeMenu();
           switchView('speaker');
@@ -1761,6 +1822,10 @@
         document.getElementById('btnBackToMyTalks').addEventListener('click', () => switchView('speaker'));
         document.getElementById('btnRefreshOutgoing').addEventListener('click', loadOutgoingTalks);
         document.getElementById('outgoingSearch').addEventListener('input', renderOutgoingList);
+        document.getElementById('btnSyncNow').addEventListener('click', async () => {
+          await syncHistoryFromGitHub();
+          showToast('Synced with GitHub!');
+        });
 
         document.getElementById('selectSavedBrother').addEventListener('change', (e) => {
           const b = brothers.find(item => item.id === e.target.value);
@@ -1911,11 +1976,23 @@
           parseDeckhandEmail(document.getElementById('deckhandInput').value);
         });
 
-        document.getElementById('inviteForm').addEventListener('submit', (e) => {
+        document.getElementById('inviteForm').addEventListener('submit', async (e) => {
           e.preventDefault();
           const payload = getFormPayload();
           if (document.getElementById('chkSaveBrother').checked && payload.sp && payload.sph) {
             saveOrUpdateBrother(payload.sp, document.getElementById('fSpeakerPhone').value.trim());
+          }
+
+          if (settings.ghToken) {
+            const saved = await saveGitHubTalks((talks) => {
+              const idx = talks.findIndex(t => t.id === payload.id);
+              const record = { ...payload, status: 'pending' };
+              delete record.ghToken;
+              if (idx !== -1) talks[idx] = record;
+              else talks.unshift(record);
+              return talks;
+            });
+            if (saved) showToast('Saved to GitHub talks.json!');
           }
 
           const url = buildInviteUrl(payload);
@@ -1928,11 +2005,9 @@
           renderHistory();
 
           document.getElementById('generatedBox').classList.remove('hidden');
-          document.getElementById('generatedTargetBadge').textContent =
-            `Ready for Brother ${payload.sp}`;
+          document.getElementById('generatedTargetBadge').textContent = `Ready for Brother ${payload.sp}`;
           document.getElementById('waMessagePreview').value = msg;
           updateShareHrefs();
-          showToast('Link ready!');
 
           if (document.getElementById('chkAutoOpenSms').checked) {
             window.location.href = buildSmsHref(payload.sph, msg);
@@ -1979,7 +2054,7 @@
           });
         });
 
-        document.getElementById('historyList').addEventListener('click', (e) => {
+        document.getElementById('historyList').addEventListener('click', async (e) => {
           const btn = e.target.closest('button[data-action]');
           if (!btn) return;
           const id = btn.dataset.id;
@@ -1997,14 +2072,24 @@
           }
           saveStorage(STORAGE_HISTORY, history);
           renderHistory();
+
+          if (settings.ghToken && (action === 'accept' || action === 'decline' || action === 'delete')) {
+            await saveGitHubTalks((talks) => {
+              if (action === 'delete') return talks.filter(t => t.id !== id);
+              const tIdx = talks.findIndex(t => t.id === id);
+              if (tIdx !== -1) talks[tIdx].status = history[idx].status;
+              return talks;
+            });
+          }
         });
 
         const modal = document.getElementById('settingsModal');
         function openSettings() {
+          document.getElementById('sGhRepo').value = settings.ghRepo || DEFAULT_REPO;
+          document.getElementById('sGhToken').value = settings.ghToken || '';
           document.getElementById('sCoordName').value = settings.coordName || '';
           document.getElementById('sCoordPhone').value = settings.coordPhone || '';
           document.getElementById('sBaseUrl').value = settings.baseUrl || '';
-          document.getElementById('sWebhookUrl').value = settings.webhookUrl || '';
           document.getElementById('sNtfyTopic').value = settings.ntfyTopic || '';
           modal.classList.remove('hidden');
         }
@@ -2012,37 +2097,16 @@
         document.getElementById('btnCloseSettings').addEventListener('click', () => modal.classList.add('hidden'));
         document.getElementById('btnCancelSettings').addEventListener('click', () => modal.classList.add('hidden'));
         document.getElementById('btnSaveSettings').addEventListener('click', () => {
+          settings.ghRepo = document.getElementById('sGhRepo').value.trim() || DEFAULT_REPO;
+          settings.ghToken = document.getElementById('sGhToken').value.trim();
           settings.coordName = document.getElementById('sCoordName').value.trim() || 'Talk Coordinator';
           settings.coordPhone = cleanPhone(document.getElementById('sCoordPhone').value);
           settings.baseUrl = document.getElementById('sBaseUrl').value.trim();
-          settings.webhookUrl = document.getElementById('sWebhookUrl').value.trim();
           settings.ntfyTopic = document.getElementById('sNtfyTopic').value.trim();
           saveStorage(STORAGE_SETTINGS, settings);
           updateMenuState();
           modal.classList.add('hidden');
           showToast('Settings saved!');
-        });
-
-        document.getElementById('btnCopyGasCode').addEventListener('click', () => {
-          const gasCode = `function doPost(e) {
-  var data = JSON.parse(e.postData.contents);
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  sheet.appendRow([new Date(), data.speaker, data.talkNumber, data.talkTitle, data.date, data.time, data.congregation, data.status, data.note]);
-  MailApp.sendEmail(Session.getActiveUser().getEmail(),
-    "Talk " + data.status.toUpperCase() + ": " + data.speaker,
-    "Brother " + data.speaker + " has " + data.status.toUpperCase() + " talk #" + data.talkNumber + " (" + data.talkTitle + ") on " + data.date + " at " + data.congregation + (data.note ? "\\nNote: " + data.note : "")
-  );
-  return ContentService.createTextOutput("OK");
-}
-
-function doGet() {
-  var rows = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet().getDataRange().getValues();
-  var talks = rows.slice(1).map(function(r) {
-    return { speaker: r[1], talkNumber: r[2], talkTitle: r[3], date: r[4], time: r[5], congregation: r[6], status: r[7] };
-  });
-  return ContentService.createTextOutput(JSON.stringify(talks)).setMimeType(ContentService.MimeType.JSON);
-}`;
-          copyText(gasCode, 'Google Apps Script');
         });
 
         if (window.lucide) lucide.createIcons();
