@@ -509,6 +509,14 @@
           <input id="spShowOutgoingToggle" type="checkbox" class="w-4 h-4 rounded border-jw-border text-jw-purple focus:ring-jw-purple" />
         </label>
 
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder cursor-pointer">
+          <div>
+            <div class="font-semibold text-sm">Hide Declined Talks</div>
+            <div class="text-xs text-jw-muted dark:text-jw-darkMuted">Hide declined talks from the All Outgoing Talks list.</div>
+          </div>
+          <input id="spHideDeclinedToggle" type="checkbox" class="w-4 h-4 rounded border-jw-border text-jw-purple focus:ring-jw-purple" />
+        </label>
+
         <div class="flex justify-end gap-2 pt-2">
           <button id="btnCancelSpeakerSettings" type="button" class="px-4 py-2 rounded-xl border border-jw-border dark:border-jw-darkBorder text-xs font-medium">Cancel</button>
           <button id="btnSaveSpeakerSettings" type="button" class="px-5 py-2 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white text-xs font-semibold">Save</button>
@@ -678,7 +686,8 @@
       };
 
       let speakerPrefs = {
-        showOutgoing: false
+        showOutgoing: false,
+        hideDeclined: true
       };
 
       let speakerTalks = [];
@@ -889,6 +898,35 @@
         } catch (e) {
           return null;
         }
+      }
+
+      function todayLocalStr() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function isTalkPast(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+        return dateStr < todayLocalStr();
+      }
+
+      function compareTalkDates(a, b) {
+        const da = (a.d || '9999-12-31') + ' ' + (a.tm || '00:00');
+        const db = (b.d || '9999-12-31') + ' ' + (b.tm || '00:00');
+        return da.localeCompare(db);
+      }
+
+      function prunePastTalks() {
+        const prevSp = speakerTalks.length;
+        speakerTalks = speakerTalks.filter(t => !isTalkPast(t.d)).sort(compareTalkDates);
+        if (speakerTalks.length !== prevSp) saveStorage(STORAGE_SPEAKER_TALKS, speakerTalks);
+
+        const prevHist = history.length;
+        history = history.filter(t => !isTalkPast(t.d)).sort(compareTalkDates);
+        if (history.length !== prevHist) saveStorage(STORAGE_HISTORY, history);
       }
 
       function talkKey(t) {
@@ -1168,7 +1206,7 @@
             mergedMap.set(rItem.id, { ...rItem });
           }
         });
-        history = Array.from(mergedMap.values());
+        history = Array.from(mergedMap.values()).filter(t => !isTalkPast(t.d)).sort(compareTalkDates);
         saveStorage(STORAGE_HISTORY, history);
         renderHistory();
       }
@@ -1437,10 +1475,14 @@
       function renderOutgoingList() {
         const container = document.getElementById('outgoingContent');
         const q = (document.getElementById('outgoingSearch').value || '').trim().toLowerCase();
-        const filtered = outgoingTalks.filter(t => {
-          if (!q) return true;
-          return [t.sp, t.tt, t.tn, t.c, t.d].some(v => String(v || '').toLowerCase().includes(q));
-        });
+        const filtered = outgoingTalks
+          .filter(t => !isTalkPast(t.d))
+          .filter(t => !(speakerPrefs.hideDeclined && (t.status || '').toLowerCase() === 'declined'))
+          .filter(t => {
+            if (!q) return true;
+            return [t.sp, t.tt, t.tn, t.c, t.d].some(v => String(v || '').toLowerCase().includes(q));
+          })
+          .sort(compareTalkDates);
 
         if (filtered.length === 0) {
           container.innerHTML = '<div class="py-8 text-center text-xs text-jw-muted dark:text-jw-darkMuted">No matching outgoing talks found.</div>';
@@ -1687,7 +1729,10 @@
 
       function renderHistory() {
         const container = document.getElementById('historyList');
-        const filtered = history.filter(item => currentFilter === 'all' || (item.status || 'pending') === currentFilter);
+        const filtered = history
+          .filter(item => !isTalkPast(item.d))
+          .filter(item => currentFilter === 'all' || (item.status || 'pending') === currentFilter)
+          .sort(compareTalkDates);
 
         if (filtered.length === 0) {
           container.innerHTML = `<div class="py-6 text-center text-xs text-jw-muted dark:text-jw-darkMuted">No ${currentFilter === 'all' ? '' : currentFilter + ' '}invitations yet.</div>`;
@@ -1762,6 +1807,7 @@
         speakerTalks = loadStorage(STORAGE_SPEAKER_TALKS, []);
         brothers = loadStorage(STORAGE_BROTHERS, []);
         history = loadStorage(STORAGE_HISTORY, []);
+        prunePastTalks();
         isCoordUnlocked = loadStorage(SESSION_UNLOCKED, false, true) === true;
 
         const savedTheme = loadStorage(STORAGE_THEME, 'light');
@@ -1835,6 +1881,7 @@
         const spSettingsModal = document.getElementById('speakerSettingsModal');
         function openSpeakerSettings() {
           document.getElementById('spShowOutgoingToggle').checked = !!speakerPrefs.showOutgoing;
+          document.getElementById('spHideDeclinedToggle').checked = speakerPrefs.hideDeclined !== false;
           spSettingsModal.classList.remove('hidden');
         }
         document.getElementById('menuItemSpeakerSettings').addEventListener('click', () => {
@@ -1845,9 +1892,11 @@
         document.getElementById('btnCancelSpeakerSettings').addEventListener('click', () => spSettingsModal.classList.add('hidden'));
         document.getElementById('btnSaveSpeakerSettings').addEventListener('click', () => {
           speakerPrefs.showOutgoing = document.getElementById('spShowOutgoingToggle').checked;
+          speakerPrefs.hideDeclined = document.getElementById('spHideDeclinedToggle').checked;
           saveStorage(STORAGE_SPEAKER_PREFS, speakerPrefs);
           spSettingsModal.classList.add('hidden');
           updateMenuState();
+          if (!document.getElementById('outgoingView').classList.contains('hidden')) renderOutgoingList();
           showToast('Settings saved!');
         });
 
