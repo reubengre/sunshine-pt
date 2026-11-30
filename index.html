@@ -799,44 +799,48 @@
         const repo = (repoOverride || settings.ghRepo || DEFAULT_REPO).trim();
         if (!token || !repo) return false;
 
-        try {
-          let sha = null;
-          let talks = [];
-          const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json?t=${Date.now()}`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          if (getRes.ok) {
-            const data = await getRes.json();
-            sha = data.sha;
-            const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
-            const parsed = JSON.parse(jsonStr);
-            if (Array.isArray(parsed)) talks = parsed;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            let sha = null;
+            let talks = [];
+            const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json?t=${Date.now()}`, {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (getRes.ok) {
+              const data = await getRes.json();
+              sha = data.sha;
+              const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+              const parsed = JSON.parse(jsonStr);
+              if (Array.isArray(parsed)) talks = parsed;
+            }
+
+            const updated = mutatorFn(talks);
+            const jsonBytes = new TextEncoder().encode(JSON.stringify(updated, null, 2));
+            let bin = '';
+            jsonBytes.forEach(b => { bin += String.fromCharCode(b); });
+            const contentB64 = btoa(bin);
+
+            const body = {
+              message: 'Update talks.json RSVP',
+              content: contentB64
+            };
+            if (sha) body.sha = sha;
+
+            const putRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json`, {
+              method: 'PUT',
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(body)
+            });
+            if (putRes.ok) return true;
+            if (putRes.status !== 409) return false;
+          } catch (e) {
+            return false;
           }
-
-          const updated = mutatorFn(talks);
-          const jsonBytes = new TextEncoder().encode(JSON.stringify(updated, null, 2));
-          let bin = '';
-          jsonBytes.forEach(b => { bin += String.fromCharCode(b); });
-          const contentB64 = btoa(bin);
-
-          const body = {
-            message: 'Update talks.json RSVP',
-            content: contentB64
-          };
-          if (sha) body.sha = sha;
-
-          const putRes = await fetch(`https://api.github.com/repos/${repo}/contents/talks.json`, {
-            method: 'PUT',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-          });
-          return putRes.ok;
-        } catch (e) {
-          return false;
         }
+        return false;
       }
 
       function encodeInvite(obj) {
@@ -1140,11 +1144,33 @@
         const res = await fetchGitHubTalks();
         if (!res || !Array.isArray(res.talks)) return;
         const remote = res.talks;
-        if (remote.length > 0) {
-          history = remote;
-          saveStorage(STORAGE_HISTORY, history);
-          renderHistory();
-        }
+        if (remote.length === 0) return;
+
+        const mergedMap = new Map();
+        history.forEach(item => {
+          if (item && item.id) mergedMap.set(item.id, { ...item });
+        });
+        remote.forEach(rItem => {
+          if (!rItem || !rItem.id) return;
+          const local = mergedMap.get(rItem.id);
+          if (local) {
+            const remoteHasStatus = rItem.status && rItem.status !== 'pending';
+            const localHasStatus = local.status && local.status !== 'pending';
+            mergedMap.set(rItem.id, {
+              ...local,
+              ...rItem,
+              sph: rItem.sph || local.sph || '',
+              url: local.url || rItem.url || '',
+              status: remoteHasStatus ? rItem.status : (localHasStatus ? local.status : 'pending'),
+              replyNote: rItem.replyNote || local.replyNote || ''
+            });
+          } else {
+            mergedMap.set(rItem.id, { ...rItem });
+          }
+        });
+        history = Array.from(mergedMap.values());
+        saveStorage(STORAGE_HISTORY, history);
+        renderHistory();
       }
 
       function renderSpeakerSavedList() {
