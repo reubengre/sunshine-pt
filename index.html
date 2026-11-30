@@ -238,18 +238,24 @@
               </div>
             </div>
 
-            <div class="mt-4 flex flex-wrap items-center gap-2.5">
-              <button id="btnDownloadIcs" type="button" class="hidden inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white font-medium text-sm transition-colors">
+            <div class="mt-4 flex flex-col gap-2">
+              <button id="btnDownloadIcs" type="button" class="hidden w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white font-medium text-sm transition-colors">
                 <i data-lucide="calendar-plus" class="w-4 h-4"></i>
                 Add to Calendar
               </button>
-              <a id="btnReplyWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
-                <i data-lucide="message-circle" class="w-3.5 h-3.5 text-[#25D366]"></i>
-                WhatsApp Coordinator
+              <a id="btnGoogleMaps" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-jw-slate hover:opacity-95 text-white font-medium text-sm transition-opacity">
+                <i data-lucide="navigation" class="w-4 h-4"></i>
+                Directions with Google Maps
               </a>
-              <button id="btnChangeDecision" type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
-                Change Response
-              </button>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <a id="btnReplySms" href="#" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
+                  <i data-lucide="message-square" class="w-3.5 h-3.5 text-jw-slate"></i>
+                  Message Coordinator
+                </a>
+                <button id="btnChangeDecision" type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
+                  Change Response
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1235,7 +1241,8 @@
         const iconWrap = document.getElementById('spConfirmIconWrap');
         const heading = document.getElementById('spConfirmHeading');
         const subtext = document.getElementById('spConfirmSubtext');
-        const btnWa = document.getElementById('btnReplyWhatsApp');
+        const btnReplySms = document.getElementById('btnReplySms');
+        const btnMaps = document.getElementById('btnGoogleMaps');
         const btnIcs = document.getElementById('btnDownloadIcs');
 
         if (status === 'accepted' || status === 'declined') {
@@ -1266,13 +1273,18 @@
             : 'Your response is saved so the coordinator can arrange another speaker.';
 
           btnIcs.classList.toggle('hidden', !isAcc);
+          const mapQuery = [activeInvite.l, activeInvite.c].filter(Boolean).join(', ');
+          btnMaps.classList.toggle('hidden', !isAcc || !mapQuery);
+          if (mapQuery) {
+            btnMaps.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+          }
 
           const coordPhone = activeInvite.cp || settings.coordPhone;
           const talkLine = activeInvite.tn ? `#${activeInvite.tn} "${activeInvite.tt}"` : `"${activeInvite.tt}"`;
           const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
           const replyText = `Hi ${activeInvite.cn || 'Brother'}, I have ${isAcc ? 'ACCEPTED' : 'DECLINED'} the Public Talk:\nSpeaker: ${activeInvite.sp}\nTalk: ${talkLine}\nDate: ${dateText}\nCongregation: ${activeInvite.c}${note ? `\nNote: ${note}` : ''}`;
 
-          btnWa.href = buildWhatsAppHref(coordPhone, replyText);
+          btnReplySms.href = buildSmsHref(coordPhone, replyText);
         } else {
           form.classList.remove('hidden');
           panel.classList.add('hidden');
@@ -1317,7 +1329,7 @@
         const notifyStatus = document.getElementById('spNotifyStatus');
 
         if (!ghToken && !ntfyTopic) {
-          notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Saved on this device. Tap WhatsApp Coordinator to notify them.</span>';
+          notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Saved on this device. Tap Message Coordinator to notify them.</span>';
           if (window.lucide) lucide.createIcons();
           return;
         }
@@ -1364,10 +1376,10 @@
             const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
             const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
             const ntfyTitle = encodeURIComponent(`Talk ${statusUpper}: ${activeInvite.sp}`);
+            const ntfyMsg = encodeURIComponent(pushBody);
             const ntfyTags = decision === 'accepted' ? 'white_check_mark' : 'x';
-            await fetch(`https://ntfy.sh/${cleanTopic}?title=${ntfyTitle}&tags=${ntfyTags}`, {
-              method: 'POST',
-              body: pushBody
+            await fetch(`https://ntfy.sh/${cleanTopic}/publish?title=${ntfyTitle}&message=${ntfyMsg}&tags=${ntfyTags}`, {
+              mode: 'no-cors'
             });
             sentNtfy = true;
           } catch (e) {}
@@ -1376,7 +1388,7 @@
         if (syncedGitHub || sentNtfy) {
           notifyStatus.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced! Coordinator can now see your response.</span>';
         } else {
-          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub. Tap WhatsApp Coordinator below.</span>';
+          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub. Tap Message Coordinator below.</span>';
         }
         if (window.lucide) lucide.createIcons();
       }
@@ -2014,7 +2026,7 @@
           }
 
           if (document.getElementById('chkAutoOpenSms').checked) {
-            document.getElementById('btnSendSms').click();
+            window.location.href = buildSmsHref(payload.sph, msg);
           }
         });
 
@@ -2103,11 +2115,10 @@
         document.getElementById('btnTestNtfy').addEventListener('click', async () => {
           const topic = (document.getElementById('sNtfyTopic').value.trim() || DEFAULT_NTFY).replace(/[^a-zA-Z0-9_-]/g, '');
           try {
-            const res = await fetch(`https://ntfy.sh/${topic}?title=${encodeURIComponent('Test Alert')}&tags=bell`, {
-              method: 'POST',
-              body: 'Public Talk RSVP notifications are working!'
+            await fetch(`https://ntfy.sh/${topic}/publish?title=${encodeURIComponent('Test Alert')}&message=${encodeURIComponent('Public Talk RSVP notifications are working!')}&tags=bell`, {
+              mode: 'no-cors'
             });
-            showToast(res.ok ? `Test alert sent to ntfy.sh/${topic}!` : 'Failed to send test alert.');
+            showToast(`Test alert sent to ntfy.sh/${topic}!`);
           } catch (e) {
             showToast('Could not reach ntfy.sh.');
           }
