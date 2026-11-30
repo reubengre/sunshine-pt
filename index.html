@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#5B3C88" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Talk RSVP" />
+  <meta name="description" content="Public Talk Schedule & Speaker RSVP Portal" />
+  <link id="pwaManifestLink" rel="manifest" href="data:application/manifest+json,{}" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%235B3C88'/%3E%3Cpath d='M136 144c0-17.7 14.3-32 32-32h72c17.7 0 32 14.3 32 32v232c-12-10-28-16-46-16h-58c-17.7 0-32 14.3-32 32V144zm240 0c0-17.7-14.3-32-32-32h-72c-17.7 0-32 14.3-32 32v232c12-10 28-16 46-16h58c17.7 0 32 14.3 32 32V144z' fill='none' stroke='%23ffffff' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>Public Talk RSVP — Congregation Scheduler</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            jw: {
+              purple: '#5B3C88',
+              purpleDark: '#472D6E',
+              purpleLight: '#7351A6',
+              purpleSoft: '#F3EFF8',
+              slate: '#4A6DA7',
+              bg: '#F5F5F7',
+              card: '#FFFFFF',
+              ink: '#222226',
+              muted: '#666670',
+              border: '#E2E2E8',
+              darkBg: '#121216',
+              darkCard: '#1C1C22',
+              darkBorder: '#2E2E38',
+              darkInk: '#F2F2F7',
+              darkMuted: '#A0A0AC'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Noto Serif', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-serif-title {
+      font-family: 'Noto Serif', Georgia, serif;
+    }
+    .jw-shadow {
+      box-shadow: 0 2px 12px rgba(28, 22, 42, 0.06), 0 1px 3px rgba(28, 22, 42, 0.04);
+    }
+    .dark .jw-shadow {
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-jw-bg text-jw-ink dark:bg-jw-darkBg dark:text-jw-darkInk min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- JW Library-Inspired Top App Bar -->
+  <header class="bg-jw-purple text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+          <i data-lucide="book-open" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">Public Talk Schedule</h1>
+          <p id="headerSubtitle" class="text-[11px] text-white/75 truncate hidden sm:block">Congregation Talk Assignment &amp; RSVP</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0 relative">
+        <button id="btnInstallApp" type="button" title="Install App on Device" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Install</span>
+        </button>
+
+        <button id="btnTheme" type="button" title="Toggle Dark/Light Theme" class="p-2 rounded-lg hover:bg-white/15 transition-colors" aria-label="Toggle theme">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Overflow Menu (Hides Coordinator Section Behind Password) -->
+        <button id="btnMenu" type="button" title="Menu" class="p-2 rounded-lg hover:bg-white/15 transition-colors" aria-label="Open menu" aria-expanded="false">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+
+        <div id="headerMenuDropdown" class="hidden absolute right-0 top-12 w-56 bg-jw-card dark:bg-jw-darkCard text-jw-ink dark:text-jw-darkInk border border-jw-border dark:border-jw-darkBorder rounded-xl shadow-xl py-1.5 z-50 text-sm">
+          <button id="menuItemInstall" type="button" class="w-full px-4 py-2.5 text-left hover:bg-jw-purpleSoft dark:hover:bg-jw-purple/20 flex items-center gap-2.5 transition-colors">
+            <i data-lucide="smartphone" class="w-4 h-4 text-jw-purple dark:text-purple-300"></i>
+            <span>Install App</span>
+          </button>
+          <button id="menuItemCoordinator" type="button" class="w-full px-4 py-2.5 text-left hover:bg-jw-purpleSoft dark:hover:bg-jw-purple/20 flex items-center gap-2.5 transition-colors">
+            <i data-lucide="lock" class="w-4 h-4 text-jw-purple dark:text-purple-300"></i>
+            <span id="menuCoordLabel">Coordinator Login</span>
+          </button>
+          <button id="menuItemSpeaker" type="button" class="hidden w-full px-4 py-2.5 text-left hover:bg-jw-purpleSoft dark:hover:bg-jw-purple/20 flex items-center gap-2.5 transition-colors">
+            <i data-lucide="user-check" class="w-4 h-4 text-jw-purple dark:text-purple-300"></i>
+            <span>Speaker View</span>
+          </button>
+          <button id="menuItemSettings" type="button" class="hidden w-full px-4 py-2.5 text-left hover:bg-jw-purpleSoft dark:hover:bg-jw-purple/20 flex items-center gap-2.5 transition-colors">
+            <i data-lucide="settings" class="w-4 h-4 text-jw-purple dark:text-purple-300"></i>
+            <span>Coordinator Settings</span>
+          </button>
+          <button id="menuItemLock" type="button" class="hidden w-full px-4 py-2.5 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2.5 transition-colors border-t border-jw-border dark:border-jw-darkBorder mt-1 pt-2">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>Lock Coordinator</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== SPEAKER RSVP VIEW ==================== -->
+    <section id="speakerView" class="max-w-xl mx-auto animate-fade-up">
+      <!-- Preview Banner (shown only when coordinator previews) -->
+      <div id="previewBanner" class="hidden mb-4 bg-jw-purpleSoft dark:bg-jw-purple/20 border border-jw-purple/25 text-jw-purple dark:text-purple-200 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2">
+          <i data-lucide="eye" class="w-4 h-4 shrink-0"></i>
+          <span>Previewing what this speaker sees when they tap their WhatsApp link.</span>
+        </div>
+        <button id="btnExitPreview" type="button" class="font-semibold underline underline-offset-2 shrink-0">Back to Coordinator</button>
+      </div>
+
+      <!-- Empty / No Invite Loaded State -->
+      <div id="speakerEmptyState" class="hidden bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-6 sm:p-8 text-center jw-shadow">
+        <div class="w-12 h-12 rounded-full bg-jw-purpleSoft dark:bg-jw-purple/20 text-jw-purple dark:text-purple-300 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="mail-open" class="w-6 h-6"></i>
+        </div>
+        <h2 class="font-serif-title text-xl font-bold mb-2">Public Talk RSVP Portal</h2>
+        <p class="text-sm text-jw-muted dark:text-jw-darkMuted mb-5">
+          Open the personal invitation link sent to you via WhatsApp to view your talk assignment and confirm your availability.
+        </p>
+        <div class="flex flex-wrap justify-center gap-2.5">
+          <button id="btnLoadSampleInvite" type="button" class="px-4 py-2 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white text-sm font-medium transition-colors">
+            View Sample Invitation
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Invitation Card -->
+      <div id="speakerInviteCard" class="hidden bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl overflow-hidden jw-shadow">
+        <!-- Card Accent Top -->
+        <div class="bg-gradient-to-r from-jw-purple to-jw-purpleLight px-6 py-5 text-white">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold bg-white/15 px-2.5 py-0.5 rounded-full">
+              <i data-lucide="mic" class="w-3 h-3"></i>
+              Public Talk Invitation
+            </span>
+            <span id="spStatusBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30">
+              Awaiting Response
+            </span>
+          </div>
+          <p id="spGreeting" class="text-sm text-white/90">Hello Brother,</p>
+          <h2 id="spTalkTitle" class="font-serif-title text-xl sm:text-2xl font-bold leading-snug mt-1">
+            —
+          </h2>
+          <p id="spTalkNumber" class="text-xs text-white/80 mt-1 font-medium"></p>
+        </div>
+
+        <!-- Details Grid -->
+        <div class="p-6 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="flex items-start gap-3 p-3.5 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border/70 dark:border-jw-darkBorder">
+              <i data-lucide="calendar" class="w-5 h-5 text-jw-purple dark:text-purple-300 shrink-0 mt-0.5"></i>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-jw-muted dark:text-jw-darkMuted font-semibold">Date &amp; Time</div>
+                <div id="spDateTime" class="text-sm font-semibold mt-0.5">—</div>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3 p-3.5 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border/70 dark:border-jw-darkBorder">
+              <i data-lucide="map-pin" class="w-5 h-5 text-jw-purple dark:text-purple-300 shrink-0 mt-0.5"></i>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-jw-muted dark:text-jw-darkMuted font-semibold">Congregation</div>
+                <div id="spCongregation" class="text-sm font-semibold mt-0.5">—</div>
+                <div id="spLocation" class="text-xs text-jw-muted dark:text-jw-darkMuted mt-0.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="spNotesBox" class="hidden p-3.5 rounded-xl bg-jw-purpleSoft/70 dark:bg-jw-purple/15 border border-jw-purple/20 text-sm">
+            <div class="text-[11px] uppercase tracking-wider text-jw-purple dark:text-purple-300 font-semibold mb-1">Assignment Notes</div>
+            <p id="spNotesText" class="text-jw-ink dark:text-jw-darkInk whitespace-pre-line"></p>
+          </div>
+
+          <!-- Speaker Optional Note & One-Tap Accept/Decline -->
+          <div id="spResponseForm">
+            <label for="spSpeakerNote" class="block text-xs font-semibold text-jw-muted dark:text-jw-darkMuted uppercase tracking-wider mb-1.5">
+              Optional Note for Coordinator
+            </label>
+            <textarea id="spSpeakerNote" rows="2" placeholder="e.g., Happy to attend! / Need hospitality details / Unavailable that weekend..." class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple"></textarea>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+              <button id="btnAcceptTalk" type="button" class="flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                Accept Talk
+              </button>
+              <button id="btnDeclineTalk" type="button" class="flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl border-2 border-rose-500/70 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-sm transition-colors">
+                <i data-lucide="x-circle" class="w-5 h-5"></i>
+                Decline Talk
+              </button>
+            </div>
+          </div>
+
+          <!-- Post-Response Confirmation Panel (Automatic Notification Sent!) -->
+          <div id="spConfirmationPanel" class="hidden rounded-xl p-4 border animate-fade-up">
+            <div class="flex items-start gap-3">
+              <div id="spConfirmIconWrap" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0"></div>
+              <div class="min-w-0 flex-1">
+                <h3 id="spConfirmHeading" class="font-semibold text-base"></h3>
+                <p id="spConfirmSubtext" class="text-xs mt-0.5 opacity-90"></p>
+                <div id="spNotifyStatus" class="text-xs mt-2 font-medium flex items-center gap-1.5"></div>
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2.5">
+              <button id="btnDownloadIcs" type="button" class="hidden inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white font-medium text-sm transition-colors">
+                <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                Add to Calendar
+              </button>
+              <a id="btnReplyWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5 text-[#25D366]"></i>
+                Message Coordinator on WhatsApp
+              </a>
+              <button id="btnChangeDecision" type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium transition-colors">
+                Change Response
+              </button>
+            </div>
+          </div>
+
+          <!-- Coordinator Footer -->
+          <div class="pt-3 border-t border-jw-border dark:border-jw-darkBorder flex items-center justify-between text-xs text-jw-muted dark:text-jw-darkMuted">
+            <span id="spCoordinatorInfo">Talk Coordinator</span>
+            <span>Public Talk Assignment</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== COORDINATOR VIEW (PASSWORD PROTECTED) ==================== -->
+    <section id="coordinatorView" class="hidden space-y-6 animate-fade-up">
+
+      <!-- Coordinator Status Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-jw-purpleSoft/80 dark:bg-jw-purple/20 border border-jw-purple/20 rounded-2xl px-4 py-3 text-xs">
+        <div class="flex items-center gap-2 text-jw-purple dark:text-purple-200 font-medium">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+          <span id="coordNotifySummary">Coordinator Portal Unlocked — Configure notifications in Settings for instant alerts when speakers respond.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnOpenSettingsInline" type="button" class="px-3 py-1.5 rounded-lg bg-white dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+            Settings &amp; Notifications
+          </button>
+          <button id="btnLockCoord" type="button" class="px-3 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition-colors">
+            Lock
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Deckhand.org Email Importer -->
+      <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-5 jw-shadow">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-jw-purpleSoft dark:bg-jw-purple/25 text-jw-purple dark:text-purple-300 flex items-center justify-center">
+              <i data-lucide="mail-search" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold">Import from Deckhand.org Email</h2>
+              <p class="text-xs text-jw-muted dark:text-jw-darkMuted">Paste the notification email from Deckhand.org to auto-fill the talk details below.</p>
+            </div>
+          </div>
+          <button id="btnSampleDeckhand" type="button" class="text-xs font-medium text-jw-purple dark:text-purple-300 hover:underline">
+            Paste sample email
+          </button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <textarea id="deckhandInput" rows="3" placeholder="Paste Deckhand.org email text here (Congregation, Date, Time, Speaker, Talk # / Title)..." class="flex-1 rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple"></textarea>
+          <button id="btnParseDeckhand" type="button" class="sm:w-36 shrink-0 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white font-semibold text-sm px-4 py-2.5 flex items-center justify-center gap-1.5 transition-colors">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            Auto-Fill
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Create Invite Form -->
+        <div class="lg:col-span-7 bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-5 sm:p-6 jw-shadow">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-serif-title text-lg font-bold">Create Speaker-Specific Talk Link</h2>
+            <button id="btnResetForm" type="button" class="text-xs text-jw-muted dark:text-jw-darkMuted hover:text-jw-purple">Clear form</button>
+          </div>
+
+          <form id="inviteForm" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fSpeakerName">Brother's Name *</label>
+                <input id="fSpeakerName" type="text" required placeholder="e.g., David Miller" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fSpeakerPhone">Speaker WhatsApp (optional)</label>
+                <input id="fSpeakerPhone" type="tel" placeholder="e.g., 61412345678" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fTalkNum">Talk #</label>
+                <input id="fTalkNum" type="text" placeholder="e.g., 142" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium mb-1" for="fTalkTitle">Talk Title *</label>
+                <input id="fTalkTitle" type="text" required placeholder="e.g., Why Take Refuge in Jehovah?" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fDate">Date *</label>
+                <input id="fDate" type="date" required class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fTime">Meeting Time *</label>
+                <input id="fTime" type="time" required value="10:00" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fCongregation">Visiting / Host Congregation *</label>
+                <input id="fCongregation" type="text" required placeholder="e.g., Delahey Congregation" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1" for="fLocation">Kingdom Hall / Zoom</label>
+                <input id="fLocation" type="text" placeholder="e.g., 145 Main Rd or In-Person" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium mb-1" for="fNotes">Additional Notes (optional)</label>
+              <input id="fNotes" type="text" placeholder="e.g., Hospitality arranged after meeting" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+            </div>
+
+            <div class="pt-1 flex flex-wrap gap-2.5">
+              <button type="submit" class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+                <i data-lucide="link" class="w-4 h-4"></i>
+                Generate Unique Link
+              </button>
+              <button id="btnPreviewAsSpeaker" type="button" class="py-2.5 px-4 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-sm font-medium flex items-center gap-1.5 transition-colors">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                Preview
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Generated WhatsApp & Link Output -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-5 jw-shadow">
+            <h3 class="font-semibold text-sm flex items-center gap-2 mb-3">
+              <i data-lucide="send" class="w-4 h-4 text-jw-purple dark:text-purple-300"></i>
+              WhatsApp Share Ready
+            </h3>
+
+            <div id="generatedEmpty" class="text-xs text-jw-muted dark:text-jw-darkMuted py-6 text-center border border-dashed border-jw-border dark:border-jw-darkBorder rounded-xl">
+              Fill out the form on the left and click <strong>Generate Unique Link</strong> to create a personal RSVP link for this brother.
+            </div>
+
+            <div id="generatedBox" class="hidden space-y-3">
+              <div id="generatedTargetBadge" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-jw-purpleSoft dark:bg-jw-purple/20 text-jw-purple dark:text-purple-200"></div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-jw-muted dark:text-jw-darkMuted mb-1">WhatsApp Message Preview</div>
+                <textarea id="waMessagePreview" rows="5" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-jw-purple"></textarea>
+              </div>
+
+              <a id="btnSendWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                Send to Speaker on WhatsApp
+              </a>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btnCopyMessage" type="button" class="py-2 px-3 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  Copy Message
+                </button>
+                <button id="btnCopyLink" type="button" class="py-2 px-3 rounded-xl border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors">
+                  <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+                  Copy Link Only
+                </button>
+              </div>
+
+              <button id="btnAddAnother" type="button" class="w-full py-2 px-3 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                Create Another Talk Link
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sent Invitations History -->
+      <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl p-5 sm:p-6 jw-shadow">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-serif-title text-lg font-bold">Speaker Links &amp; Talk Invitations</h2>
+            <p class="text-xs text-jw-muted dark:text-jw-darkMuted">Each row has its own unique link and WhatsApp send button for that brother's specific talk.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-purple text-white">All</button>
+            <button type="button" data-filter="pending" class="filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-bg dark:bg-jw-darkBg text-jw-muted dark:text-jw-darkMuted">Pending</button>
+            <button type="button" data-filter="accepted" class="filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-bg dark:bg-jw-darkBg text-jw-muted dark:text-jw-darkMuted">Accepted</button>
+            <button type="button" data-filter="declined" class="filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-bg dark:bg-jw-darkBg text-jw-muted dark:text-jw-darkMuted">Declined</button>
+          </div>
+        </div>
+
+        <div id="historyList" class="divide-y divide-jw-border dark:divide-jw-darkBorder"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Coordinator Password Modal -->
+  <div id="passwordModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl max-w-sm w-full p-6 jw-shadow animate-fade-up">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-jw-purpleSoft dark:bg-jw-purple/25 text-jw-purple dark:text-purple-300 flex items-center justify-center">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+          </div>
+          <h2 class="font-serif-title text-lg font-bold">Coordinator Access</h2>
+        </div>
+        <button id="btnClosePassword" type="button" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-jw-muted dark:text-jw-darkMuted mb-4">
+        Enter the coordinator password to create talk invitations and manage speaker links.
+      </p>
+      <form id="passwordForm" class="space-y-3">
+        <div>
+          <input id="coordPasswordInput" type="password" autocomplete="current-password" placeholder="Enter password" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+          <p id="passwordError" class="hidden text-xs text-rose-600 dark:text-rose-400 mt-1.5 font-medium">Incorrect password. Please try again.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btnCancelPassword" type="button" class="px-4 py-2 rounded-xl border border-jw-border dark:border-jw-darkBorder text-xs font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white text-xs font-semibold">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Install App Guide Modal (for iOS / browsers without native prompt) -->
+  <div id="installGuideModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl max-w-sm w-full p-6 jw-shadow animate-fade-up">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-serif-title text-lg font-bold">Install Talk RSVP App</h2>
+        <button id="btnCloseInstallGuide" type="button" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs text-jw-muted dark:text-jw-darkMuted leading-relaxed">
+        <p>Install this app on your phone for quick access from your home screen:</p>
+        <div class="p-3 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder space-y-1.5">
+          <div class="font-semibold text-jw-ink dark:text-jw-darkInk">iPhone / iPad (Safari):</div>
+          <p>Tap the <strong>Share</strong> icon at the bottom of Safari, then select <strong>Add to Home Screen</strong>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder space-y-1.5">
+          <div class="font-semibold text-jw-ink dark:text-jw-darkInk">Android / Desktop (Chrome or Edge):</div>
+          <p>Tap the browser menu (<strong>⋮</strong>) and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <button id="btnOkInstallGuide" type="button" class="px-5 py-2 rounded-xl bg-jw-purple text-white text-xs font-semibold">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings, Notifications & PWA Hosting Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-jw-card dark:bg-jw-darkCard border border-jw-border dark:border-jw-darkBorder rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 jw-shadow animate-fade-up">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-serif-title text-lg font-bold">Coordinator Settings &amp; Notifications</h2>
+        <button id="btnCloseSettings" type="button" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sCoordName">Your Name (Coordinator)</label>
+            <input id="sCoordName" type="text" placeholder="e.g., Brother James" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sCoordPhone">Your WhatsApp (fallback)</label>
+            <input id="sCoordPhone" type="tel" placeholder="e.g., 61412345678" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-3">
+          <div class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            Instant Notifications (Speaker only taps Accept/Decline)
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sNtfyTopic">1. Free Phone Push Alert (ntfy.sh topic)</label>
+            <input id="sNtfyTopic" type="text" placeholder="e.g., jwkh3020-talks-alert" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
+            <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-1">
+              Install the free <strong>ntfy</strong> app on your phone and subscribe to this private topic name for instant push alerts when a brother clicks Accept or Decline.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sWebhookUrl">2. Google Apps Script Email + Sheet Webhook URL</label>
+            <input id="sWebhookUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+              <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted">Automatically emails you &amp; logs to Google Sheets.</p>
+              <button id="btnCopyGasCode" type="button" class="text-[11px] font-semibold text-jw-purple dark:text-purple-300 underline shrink-0">
+                Copy Google Script
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1" for="sBaseUrl">Hosted URL (Firebase Hosting or GitHub Pages)</label>
+          <input id="sBaseUrl" type="url" placeholder="https://your-project.web.app/" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-1">Leave blank to automatically use the live hosted page URL.</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder text-xs space-y-2">
+          <div class="font-semibold flex items-center justify-between">
+            <span>PWA Service Worker File (for Install Prompt)</span>
+            <button id="btnDownloadSw" type="button" class="px-2.5 py-1 rounded-lg bg-jw-purple text-white text-[11px] font-semibold">
+              Download sw.js
+            </button>
+          </div>
+          <p class="text-jw-muted dark:text-jw-darkMuted">
+            Place <code class="font-mono">sw.js</code> in the same folder as <code class="font-mono">index.html</code> when deploying to Firebase Hosting or GitHub Pages so Android &amp; Desktop browsers show the native <strong>Install App</strong> prompt.
+          </p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelSettings" type="button" class="px-4 py-2 rounded-xl border border-jw-border dark:border-jw-darkBorder text-xs font-medium">Cancel</button>
+          <button id="btnSaveSettings" type="button" class="px-5 py-2 rounded-xl bg-jw-purple hover:bg-jw-purpleDark text-white text-xs font-semibold">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-jw-ink dark:bg-white text-white dark:text-jw-ink text-xs font-medium px-4 py-2.5 rounded-full shadow-lg animate-fade-up"></div>
+
+  <script>
+    (function () {
+      const COORD_PASSWORD = ['jwkh', '3020'].join('');
+      const STORAGE_SETTINGS = 'jw_talk_rsvp_settings_v1';
+      const STORAGE_HISTORY = 'jw_talk_rsvp_history_v1';
+      const STORAGE_THEME = 'jw_talk_rsvp_theme_v1';
+      const STORAGE_SPEAKER_REPLIES = 'jw_talk_rsvp_speaker_replies_v1';
+      const SESSION_UNLOCKED = 'jw_talk_rsvp_coord_unlocked_v1';
+
+      let settings = {
+        coordName: 'Talk Coordinator',
+        coordPhone: '',
+        baseUrl: '',
+        webhookUrl: '',
+        ntfyTopic: ''
+      };
+
+      let history = [];
+      let speakerReplies = {};
+      let currentFilter = 'all';
+      let activeInvite = null;
+      let lastGenerated = null;
+      let isPreview = false;
+      let isCoordUnlocked = false;
+      let pendingUnlockAction = null;
+      let deferredInstallPrompt = null;
+
+      // Setup Dynamic PWA Manifest
+      function initPwaManifest() {
+        try {
+          const svgIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%235B3C88'/%3E%3Cpath d='M136 144c0-17.7 14.3-32 32-32h72c17.7 0 32 14.3 32 32v232c-12-10-28-16-46-16h-58c-17.7 0-32 14.3-32 32V144zm240 0c0-17.7-14.3-32-32-32h-72c-17.7 0-32 14.3-32 32v232c12-10 28-16 46-16h58c17.7 0 32 14.3 32 32V144z' fill='none' stroke='%23ffffff' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+          const manifest = {
+            name: 'Public Talk Schedule & RSVP',
+            short_name: 'Talk RSVP',
+            description: 'Accept or decline congregation public talk assignments.',
+            start_url: window.location.pathname || './',
+            display: 'standalone',
+            background_color: '#5B3C88',
+            theme_color: '#5B3C88',
+            icons: [
+              { src: svgIcon, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+              { src: svgIcon, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          document.getElementById('pwaManifestLink').href = URL.createObjectURL(blob);
+        } catch (e) {}
+
+        // Register Service Worker if hosted on HTTPS (or localhost)
+        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('btnInstallApp');
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+      });
+
+      function triggerInstall() {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt.userChoice.then(() => {
+            deferredInstallPrompt = null;
+            document.getElementById('btnInstallApp').classList.add('hidden');
+          }).catch(() => {});
+        } else {
+          document.getElementById('installGuideModal').classList.remove('hidden');
+        }
+      }
+
+      function loadStorage(key, fallback, useSession) {
+        try {
+          const store = useSession ? sessionStorage : localStorage;
+          const raw = store.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function saveStorage(key, val, useSession) {
+        try {
+          const store = useSession ? sessionStorage : localStorage;
+          store.setItem(key, JSON.stringify(val));
+        } catch (e) {}
+      }
+
+      function encodeInvite(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeInvite(str) {
+        try {
+          let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return JSON.parse(new TextDecoder().decode(bytes));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(label + ' copied!')).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(label + ' copied!');
+        } catch (e) {
+          showToast('Could not copy automatically.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function formatDisplayDate(dateStr, timeStr) {
+        if (!dateStr) return timeStr || '—';
+        try {
+          const parts = dateStr.split('-').map(Number);
+          const d = new Date(parts[0], parts[1] - 1, parts[2]);
+          const dateFormatted = d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+          if (!timeStr) return dateFormatted;
+          const [hh, mm] = timeStr.split(':').map(Number);
+          const ampm = hh >= 12 ? 'PM' : 'AM';
+          const h12 = hh % 12 || 12;
+          return `${dateFormatted} • ${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
+        } catch (e) {
+          return `${dateStr} ${timeStr || ''}`.trim();
+        }
+      }
+
+      function cleanPhone(phone) {
+        return (phone || '').replace(/[^\d]/g, '');
+      }
+
+      function buildInviteUrl(payload) {
+        const base = (settings.baseUrl && settings.baseUrl.trim())
+          ? settings.baseUrl.trim().split('?')[0].split('#')[0]
+          : window.location.href.split('?')[0].split('#')[0];
+        return `${base}?t=${encodeInvite(payload)}`;
+      }
+
+      function buildWhatsAppInviteMessage(payload, url) {
+        const dateText = formatDisplayDate(payload.d, payload.tm);
+        const talkLine = payload.tn ? `#${payload.tn} — ${payload.tt}` : payload.tt;
+        return `Hello Brother ${payload.sp},\n\nYou have been scheduled for a Public Talk:\n• *Talk:* ${talkLine}\n• *Date:* ${dateText}\n• *Congregation:* ${payload.c}${payload.l ? `\n• *Venue:* ${payload.l}` : ''}\n\nPlease tap the link below to *Accept* or *Decline*:\n${url}`;
+      }
+
+      function buildWhatsAppHref(phone, message) {
+        const p = cleanPhone(phone);
+        return p
+          ? `https://wa.me/${p}?text=${encodeURIComponent(message)}`
+          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      }
+
+      function setTheme(dark) {
+        document.documentElement.classList.toggle('dark', dark);
+        saveStorage(STORAGE_THEME, dark ? 'dark' : 'light');
+        const icon = document.getElementById('themeIcon');
+        icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function updateMenuState() {
+        const menuSpeaker = document.getElementById('menuItemSpeaker');
+        const menuSettings = document.getElementById('menuItemSettings');
+        const menuLock = document.getElementById('menuItemLock');
+        const menuCoordLabel = document.getElementById('menuCoordLabel');
+
+        menuSpeaker.classList.toggle('hidden', !isCoordUnlocked);
+        menuSettings.classList.toggle('hidden', !isCoordUnlocked);
+        menuLock.classList.toggle('hidden', !isCoordUnlocked);
+        menuCoordLabel.textContent = isCoordUnlocked ? 'Coordinator Portal' : 'Coordinator Login';
+
+        const summary = document.getElementById('coordNotifySummary');
+        if (settings.ntfyTopic || settings.webhookUrl) {
+          const activeChannels = [
+            settings.ntfyTopic ? `ntfy (${settings.ntfyTopic})` : '',
+            settings.webhookUrl ? 'Google Webhook' : ''
+          ].filter(Boolean).join(' + ');
+          summary.textContent = `Auto-notifications active via ${activeChannels}. Speakers only need to tap Accept or Decline.`;
+        } else {
+          summary.textContent = 'Tip: Add a free ntfy topic or Google Script URL in Settings so you get instant alerts when a speaker accepts or declines.';
+        }
+      }
+
+      function closeMenu() {
+        document.getElementById('headerMenuDropdown').classList.add('hidden');
+        document.getElementById('btnMenu').setAttribute('aria-expanded', 'false');
+      }
+
+      function requestCoordinatorAccess(afterUnlock) {
+        if (isCoordUnlocked) {
+          if (afterUnlock) afterUnlock();
+          else switchView('coordinator');
+          return;
+        }
+        pendingUnlockAction = afterUnlock || (() => switchView('coordinator'));
+        document.getElementById('coordPasswordInput').value = '';
+        document.getElementById('passwordError').classList.add('hidden');
+        document.getElementById('passwordModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('coordPasswordInput').focus(), 50);
+      }
+
+      function switchView(mode) {
+        const speakerView = document.getElementById('speakerView');
+        const coordView = document.getElementById('coordinatorView');
+
+        if (mode === 'coordinator') {
+          if (!isCoordUnlocked) {
+            requestCoordinatorAccess(() => switchView('coordinator'));
+            return;
+          }
+          coordView.classList.remove('hidden');
+          speakerView.classList.add('hidden');
+          document.getElementById('previewBanner').classList.add('hidden');
+          isPreview = false;
+        } else {
+          speakerView.classList.remove('hidden');
+          coordView.classList.add('hidden');
+          renderSpeakerView();
+        }
+        updateMenuState();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderSpeakerView() {
+        const empty = document.getElementById('speakerEmptyState');
+        const card = document.getElementById('speakerInviteCard');
+        const previewBanner = document.getElementById('previewBanner');
+
+        previewBanner.classList.toggle('hidden', !isPreview);
+
+        if (!activeInvite) {
+          empty.classList.remove('hidden');
+          card.classList.add('hidden');
+          return;
+        }
+
+        empty.classList.add('hidden');
+        card.classList.remove('hidden');
+
+        const savedReply = activeInvite.id && speakerReplies[activeInvite.id];
+        if (savedReply && !isPreview) {
+          activeInvite.status = savedReply.status;
+          activeInvite.replyNote = savedReply.note || '';
+        }
+
+        document.getElementById('spGreeting').textContent = `Hello Brother ${activeInvite.sp || 'Speaker'},`;
+        document.getElementById('spTalkTitle').textContent = activeInvite.tt || 'Public Talk Assignment';
+        document.getElementById('spTalkNumber').textContent = activeInvite.tn ? `Outline No. ${activeInvite.tn}` : 'Public Talk';
+        document.getElementById('spDateTime').textContent = formatDisplayDate(activeInvite.d, activeInvite.tm);
+        document.getElementById('spCongregation').textContent = activeInvite.c || '—';
+        document.getElementById('spLocation').textContent = activeInvite.l || '';
+
+        const notesBox = document.getElementById('spNotesBox');
+        if (activeInvite.n) {
+          notesBox.classList.remove('hidden');
+          document.getElementById('spNotesText').textContent = activeInvite.n;
+        } else {
+          notesBox.classList.add('hidden');
+        }
+
+        document.getElementById('spCoordinatorInfo').textContent = activeInvite.cn
+          ? `Coordinator: ${activeInvite.cn}`
+          : 'Talk Coordinator';
+
+        updateSpeakerStatusUI(activeInvite.status || 'pending', activeInvite.replyNote || '');
+      }
+
+      function updateSpeakerStatusUI(status, note) {
+        const badge = document.getElementById('spStatusBadge');
+        const form = document.getElementById('spResponseForm');
+        const panel = document.getElementById('spConfirmationPanel');
+        const iconWrap = document.getElementById('spConfirmIconWrap');
+        const heading = document.getElementById('spConfirmHeading');
+        const subtext = document.getElementById('spConfirmSubtext');
+        const btnWa = document.getElementById('btnReplyWhatsApp');
+        const btnIcs = document.getElementById('btnDownloadIcs');
+
+        if (status === 'accepted' || status === 'declined') {
+          form.classList.add('hidden');
+          panel.classList.remove('hidden');
+
+          const isAcc = status === 'accepted';
+          badge.textContent = isAcc ? 'Accepted' : 'Declined';
+          badge.className = isAcc
+            ? 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-50 border border-emerald-300/40'
+            : 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-400/25 text-rose-50 border border-rose-300/40';
+
+          panel.className = isAcc
+            ? 'rounded-xl p-4 border bg-emerald-50 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60 animate-fade-up'
+            : 'rounded-xl p-4 border bg-rose-50 dark:bg-rose-950/25 border-rose-200 dark:border-rose-800/60 animate-fade-up';
+
+          iconWrap.className = isAcc
+            ? 'w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-emerald-600 text-white'
+            : 'w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-rose-600 text-white';
+
+          iconWrap.innerHTML = isAcc
+            ? '<i data-lucide="check" class="w-5 h-5"></i>'
+            : '<i data-lucide="x" class="w-5 h-5"></i>';
+
+          heading.textContent = isAcc ? 'Talk Accepted — Thank You!' : 'Talk Declined';
+          subtext.textContent = isAcc
+            ? 'Your response is recorded. You can add this talk to your calendar below.'
+            : 'Your response is recorded so the coordinator can arrange another speaker.';
+
+          btnIcs.classList.toggle('hidden', !isAcc);
+
+          const coordPhone = cleanPhone(activeInvite.cp || settings.coordPhone);
+          const talkLine = activeInvite.tn ? `#${activeInvite.tn} "${activeInvite.tt}"` : `"${activeInvite.tt}"`;
+          const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
+          const replyText = `Hi ${activeInvite.cn || 'Brother'}, I have *${isAcc ? 'ACCEPTED' : 'DECLINED'}* the Public Talk assignment:\n• *Speaker:* ${activeInvite.sp}\n• *Talk:* ${talkLine}\n• *Date:* ${dateText}\n• *Congregation:* ${activeInvite.c}${note ? `\n• *Note:* ${note}` : ''}`;
+
+          btnWa.href = buildWhatsAppHref(coordPhone, replyText);
+        } else {
+          form.classList.remove('hidden');
+          panel.classList.add('hidden');
+          badge.textContent = 'Awaiting Response';
+          badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30';
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function handleSpeakerDecision(decision) {
+        if (!activeInvite) return;
+        const note = document.getElementById('spSpeakerNote').value.trim();
+        activeInvite.status = decision;
+        activeInvite.replyNote = note;
+
+        if (activeInvite.id && !isPreview) {
+          speakerReplies[activeInvite.id] = { status: decision, note };
+          saveStorage(STORAGE_SPEAKER_REPLIES, speakerReplies);
+        }
+
+        const idx = history.findIndex(h => h.id === activeInvite.id);
+        if (idx !== -1) {
+          history[idx].status = decision;
+          history[idx].replyNote = note;
+          saveStorage(STORAGE_HISTORY, history);
+          renderHistory();
+        }
+
+        updateSpeakerStatusUI(decision, note);
+
+        const webhook = activeInvite.wh || settings.webhookUrl;
+        const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic;
+        const notifyStatus = document.getElementById('spNotifyStatus');
+
+        if (!webhook && !ntfyTopic) {
+          notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>No auto-notification configured — tap "Message Coordinator on WhatsApp" below if needed.</span>';
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+
+        notifyStatus.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin shrink-0"></i><span>Sending notification to coordinator...</span>';
+        if (window.lucide) lucide.createIcons();
+
+        const talkSummary = `${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
+        const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
+        const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
+        let sentAny = false;
+
+        if (ntfyTopic) {
+          try {
+            const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
+            const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
+            await fetch(`https://ntfy.sh/${cleanTopic}`, {
+              method: 'POST',
+              headers: {
+                'Title': `Talk ${statusUpper}: ${activeInvite.sp}`,
+                'Tags': decision === 'accepted' ? 'white_check_mark' : 'x'
+              },
+              body: pushBody
+            });
+            sentAny = true;
+          } catch (e) {}
+        }
+
+        if (webhook) {
+          try {
+            await fetch(webhook, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: activeInvite.id,
+                speaker: activeInvite.sp,
+                talkNumber: activeInvite.tn,
+                talkTitle: activeInvite.tt,
+                date: activeInvite.d,
+                time: activeInvite.tm,
+                congregation: activeInvite.c,
+                status: decision,
+                note: note,
+                respondedAt: new Date().toISOString()
+              })
+            });
+            sentAny = true;
+          } catch (e) {}
+        }
+
+        if (sentAny) {
+          notifyStatus.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Coordinator has been notified automatically!</span>';
+        } else {
+          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not reach notification service — please tap WhatsApp below.</span>';
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function downloadIcs() {
+        if (!activeInvite || !activeInvite.d) return;
+        const [y, m, d] = activeInvite.d.split('-').map(Number);
+        const [hh, mm] = (activeInvite.tm || '10:00').split(':').map(Number);
+        const start = new Date(y, m - 1, d, hh, mm);
+        const end = new Date(start.getTime() + 45 * 60000);
+
+        function fmtIcs(dt) {
+          return dt.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        }
+
+        const title = `Public Talk: ${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
+        const ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Public Talk RSVP//EN',
+          'BEGIN:VEVENT',
+          `UID:${activeInvite.id || Date.now()}@talk-rsvp`,
+          `DTSTAMP:${fmtIcs(new Date())}`,
+          `DTSTART:${fmtIcs(start)}`,
+          `DTEND:${fmtIcs(end)}`,
+          `SUMMARY:${title}`,
+          `LOCATION:${activeInvite.c}${activeInvite.l ? ' - ' + activeInvite.l : ''}`,
+          `DESCRIPTION:Congregation: ${activeInvite.c}${activeInvite.n ? '\\nNotes: ' + activeInvite.n : ''}`,
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `public-talk-${activeInvite.d}.ics`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Calendar file downloaded!');
+      }
+
+      function parseDeckhandEmail(raw) {
+        if (!raw.trim()) {
+          showToast('Paste a Deckhand.org email first.');
+          return;
+        }
+        const text = raw.replace(/\r/g, '');
+
+        const speakerMatch = text.match(/(?:Speaker|Brother|Name)\s*:\s*([^\n]+)/i);
+        if (speakerMatch) document.getElementById('fSpeakerName').value = speakerMatch[1].replace(/^Brother\s+/i, '').trim();
+
+        const congMatch = text.match(/(?:Congregation|Host Congregation|Visiting Congregation)\s*:\s*([^\n]+)/i);
+        if (congMatch) document.getElementById('fCongregation').value = congMatch[1].trim();
+
+        const talkMatch = text.match(/(?:Talk|Theme|Subject|Outline)\s*:\s*(?:#?\s*(\d+)\s*[-–—:.]?\s*)?([^\n]+)/i);
+        if (talkMatch) {
+          if (talkMatch[1]) document.getElementById('fTalkNum').value = talkMatch[1].trim();
+          if (talkMatch[2]) document.getElementById('fTalkTitle').value = talkMatch[2].trim();
+        } else {
+          const numOnly = text.match(/Talk\s*(?:#|No\.?)\s*(\d+)/i);
+          if (numOnly) document.getElementById('fTalkNum').value = numOnly[1].trim();
+        }
+
+        const locMatch = text.match(/(?:Location|Venue|Address|Kingdom Hall)\s*:\s*([^\n]+)/i);
+        if (locMatch) document.getElementById('fLocation').value = locMatch[1].trim();
+
+        const isoDate = text.match(/(\d{4}-\d{2}-\d{2})/);
+        const dmyDate = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        const wordDate = text.match(/(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})/i);
+
+        if (isoDate) {
+          document.getElementById('fDate').value = isoDate[1];
+        } else if (dmyDate) {
+          const [, dd, mm, yyyy] = dmyDate;
+          document.getElementById('fDate').value = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+        } else if (wordDate) {
+          const parsed = new Date(wordDate[1]);
+          if (!isNaN(parsed)) {
+            document.getElementById('fDate').value = parsed.toISOString().split('T')[0];
+          }
+        }
+
+        const timeMatch = text.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+        if (timeMatch) {
+          let hh = parseInt(timeMatch[1], 10);
+          const mm = timeMatch[2];
+          const ampm = (timeMatch[3] || '').toUpperCase();
+          if (ampm === 'PM' && hh < 12) hh += 12;
+          if (ampm === 'AM' && hh === 12) hh = 0;
+          document.getElementById('fTime').value = `${String(hh).padStart(2, '0')}:${mm}`;
+        }
+
+        showToast('Deckhand email parsed! Review & generate link.');
+      }
+
+      function getFormPayload() {
+        return {
+          id: 'tk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          sp: document.getElementById('fSpeakerName').value.trim(),
+          sph: cleanPhone(document.getElementById('fSpeakerPhone').value),
+          tn: document.getElementById('fTalkNum').value.trim(),
+          tt: document.getElementById('fTalkTitle').value.trim(),
+          d: document.getElementById('fDate').value,
+          tm: document.getElementById('fTime').value,
+          c: document.getElementById('fCongregation').value.trim(),
+          l: document.getElementById('fLocation').value.trim(),
+          n: document.getElementById('fNotes').value.trim(),
+          cn: settings.coordName,
+          cp: cleanPhone(settings.coordPhone),
+          wh: settings.webhookUrl || '',
+          ntfy: settings.ntfyTopic || ''
+        };
+      }
+
+      function updateWhatsAppHref() {
+        if (!lastGenerated) return;
+        const msg = document.getElementById('waMessagePreview').value;
+        document.getElementById('btnSendWhatsApp').href = buildWhatsAppHref(lastGenerated.sph, msg);
+      }
+
+      function renderHistory() {
+        const container = document.getElementById('historyList');
+        const filtered = history.filter(item => currentFilter === 'all' || (item.status || 'pending') === currentFilter);
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="py-8 text-center text-xs text-jw-muted dark:text-jw-darkMuted">No ${currentFilter === 'all' ? '' : currentFilter + ' '}invitations yet.</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(item => {
+          const st = item.status || 'pending';
+          const badgeCls = st === 'accepted'
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+            : st === 'declined'
+            ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'
+            : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+
+          const itemUrl = item.url || buildInviteUrl(item);
+          const itemMsg = buildWhatsAppInviteMessage(item, itemUrl);
+          const itemWaHref = buildWhatsAppHref(item.sph, itemMsg);
+
+          return `
+            <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-sm">${escapeHtml(item.sp)}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize ${badgeCls}">${st}</span>
+                </div>
+                <div class="text-xs text-jw-muted dark:text-jw-darkMuted mt-0.5 truncate">
+                  ${item.tn ? '#' + escapeHtml(item.tn) + ' — ' : ''}${escapeHtml(item.tt)} • ${escapeHtml(item.c)}
+                </div>
+                <div class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-0.5">
+                  ${formatDisplayDate(item.d, item.tm)}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                <a href="${itemWaHref}" target="_blank" rel="noopener noreferrer" title="Send this talk link to ${escapeHtml(item.sp)} on WhatsApp" class="px-2.5 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                  WhatsApp
+                </a>
+                <button type="button" data-action="copy" data-id="${item.id}" title="Copy Invite Link" class="px-2.5 py-1.5 rounded-lg border border-jw-border dark:border-jw-darkBorder hover:bg-black/5 dark:hover:bg-white/5 text-xs font-medium">
+                  Copy Link
+                </button>
+                <button type="button" data-action="accept" data-id="${item.id}" title="Mark Accepted" class="p-1.5 rounded-lg border border-jw-border dark:border-jw-darkBorder hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="decline" data-id="${item.id}" title="Mark Declined" class="p-1.5 rounded-lg border border-jw-border dark:border-jw-darkBorder hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="delete" data-id="${item.id}" title="Remove" class="p-1.5 rounded-lg text-jw-muted hover:text-rose-600">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function init() {
+        initPwaManifest();
+        settings = Object.assign(settings, loadStorage(STORAGE_SETTINGS, {}));
+        history = loadStorage(STORAGE_HISTORY, []);
+        speakerReplies = loadStorage(STORAGE_SPEAKER_REPLIES, {});
+        isCoordUnlocked = loadStorage(SESSION_UNLOCKED, false, true) === true;
+
+        const savedTheme = loadStorage(STORAGE_THEME, 'light');
+        setTheme(savedTheme === 'dark');
+
+        const now = new Date();
+        const daysUntilSun = (7 - now.getDay()) % 7 || 7;
+        const nextSun = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilSun);
+        document.getElementById('fDate').value = nextSun.toISOString().split('T')[0];
+
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('t');
+        if (token) {
+          const decoded = decodeInvite(token);
+          if (decoded && decoded.tt) {
+            activeInvite = decoded;
+          }
+          switchView('speaker');
+        } else if (isCoordUnlocked) {
+          switchView('coordinator');
+        } else {
+          switchView('speaker');
+        }
+
+        renderHistory();
+        updateMenuState();
+
+        document.getElementById('btnInstallApp').addEventListener('click', triggerInstall);
+        document.getElementById('menuItemInstall').addEventListener('click', () => {
+          closeMenu();
+          triggerInstall();
+        });
+        document.getElementById('btnCloseInstallGuide').addEventListener('click', () => {
+          document.getElementById('installGuideModal').classList.add('hidden');
+        });
+        document.getElementById('btnOkInstallGuide').addEventListener('click', () => {
+          document.getElementById('installGuideModal').classList.add('hidden');
+        });
+
+        const btnMenu = document.getElementById('btnMenu');
+        const dropdown = document.getElementById('headerMenuDropdown');
+        btnMenu.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = !dropdown.classList.contains('hidden');
+          dropdown.classList.toggle('hidden', isOpen);
+          btnMenu.setAttribute('aria-expanded', String(!isOpen));
+        });
+        document.addEventListener('click', (e) => {
+          if (!dropdown.contains(e.target) && e.target !== btnMenu) closeMenu();
+        });
+
+        document.getElementById('menuItemCoordinator').addEventListener('click', () => {
+          closeMenu();
+          requestCoordinatorAccess(() => switchView('coordinator'));
+        });
+        document.getElementById('menuItemSpeaker').addEventListener('click', () => {
+          closeMenu();
+          switchView('speaker');
+        });
+        document.getElementById('menuItemSettings').addEventListener('click', () => {
+          closeMenu();
+          openSettings();
+        });
+        document.getElementById('menuItemLock').addEventListener('click', () => {
+          closeMenu();
+          lockCoordinator();
+        });
+        document.getElementById('btnLockCoord').addEventListener('click', lockCoordinator);
+
+        function lockCoordinator() {
+          isCoordUnlocked = false;
+          saveStorage(SESSION_UNLOCKED, false, true);
+          switchView('speaker');
+          showToast('Coordinator portal locked.');
+        }
+
+        const pwModal = document.getElementById('passwordModal');
+        document.getElementById('btnClosePassword').addEventListener('click', () => pwModal.classList.add('hidden'));
+        document.getElementById('btnCancelPassword').addEventListener('click', () => pwModal.classList.add('hidden'));
+        document.getElementById('passwordForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = document.getElementById('coordPasswordInput').value.trim();
+          if (val === COORD_PASSWORD) {
+            isCoordUnlocked = true;
+            saveStorage(SESSION_UNLOCKED, true, true);
+            pwModal.classList.add('hidden');
+            updateMenuState();
+            const action = pendingUnlockAction;
+            pendingUnlockAction = null;
+            if (action) action();
+            else switchView('coordinator');
+            showToast('Coordinator portal unlocked.');
+          } else {
+            document.getElementById('passwordError').classList.remove('hidden');
+          }
+        });
+
+        document.getElementById('btnTheme').addEventListener('click', () => {
+          setTheme(!document.documentElement.classList.contains('dark'));
+        });
+
+        document.getElementById('btnExitPreview').addEventListener('click', () => switchView('coordinator'));
+
+        document.getElementById('btnLoadSampleInvite').addEventListener('click', () => {
+          activeInvite = {
+            id: 'sample_1',
+            sp: 'David Miller',
+            tn: '142',
+            tt: 'Why Take Refuge in Jehovah?',
+            d: nextSun.toISOString().split('T')[0],
+            tm: '10:00',
+            c: 'Delahey Congregation',
+            l: '145 Main Rd, Kingdom Hall',
+            n: 'Hospitality arranged after the meeting.',
+            cn: settings.coordName,
+            cp: settings.coordPhone,
+            wh: settings.webhookUrl,
+            ntfy: settings.ntfyTopic,
+            status: 'pending'
+          };
+          renderSpeakerView();
+        });
+
+        document.getElementById('btnAcceptTalk').addEventListener('click', () => handleSpeakerDecision('accepted'));
+        document.getElementById('btnDeclineTalk').addEventListener('click', () => handleSpeakerDecision('declined'));
+        document.getElementById('btnChangeDecision').addEventListener('click', () => {
+          if (activeInvite) {
+            activeInvite.status = 'pending';
+            if (activeInvite.id && speakerReplies[activeInvite.id]) {
+              delete speakerReplies[activeInvite.id];
+              saveStorage(STORAGE_SPEAKER_REPLIES, speakerReplies);
+            }
+            updateSpeakerStatusUI('pending', '');
+          }
+        });
+        document.getElementById('btnDownloadIcs').addEventListener('click', downloadIcs);
+
+        document.getElementById('btnSampleDeckhand').addEventListener('click', () => {
+          document.getElementById('deckhandInput').value =
+            'Deckhand Talk Request Notification\nCongregation: Taylors Lakes Congregation\nDate: 2026-12-13\nTime: 10:00 AM\nSpeaker: Brother Marcus Chen\nTalk: #142 - Why Take Refuge in Jehovah?\nLocation: Kingdom Hall, 240 Sunshine Ave';
+        });
+        document.getElementById('btnParseDeckhand').addEventListener('click', () => {
+          parseDeckhandEmail(document.getElementById('deckhandInput').value);
+        });
+
+        document.getElementById('inviteForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const payload = getFormPayload();
+          const url = buildInviteUrl(payload);
+          const msg = buildWhatsAppInviteMessage(payload, url);
+
+          lastGenerated = { ...payload, url, status: 'pending' };
+          history.unshift(lastGenerated);
+          if (history.length > 50) history.pop();
+          saveStorage(STORAGE_HISTORY, history);
+          renderHistory();
+
+          document.getElementById('generatedEmpty').classList.add('hidden');
+          document.getElementById('generatedBox').classList.remove('hidden');
+          document.getElementById('generatedTargetBadge').textContent =
+            `Unique link created for Brother ${payload.sp} (${payload.tn ? '#' + payload.tn + ' ' : ''}${payload.tt})`;
+          document.getElementById('waMessagePreview').value = msg;
+          updateWhatsAppHref();
+          showToast('Unique speaker link generated!');
+        });
+
+        document.getElementById('waMessagePreview').addEventListener('input', updateWhatsAppHref);
+
+        document.getElementById('btnCopyMessage').addEventListener('click', () => {
+          copyText(document.getElementById('waMessagePreview').value, 'WhatsApp message');
+        });
+        document.getElementById('btnCopyLink').addEventListener('click', () => {
+          if (lastGenerated) copyText(lastGenerated.url, 'Invite link');
+        });
+        document.getElementById('btnAddAnother').addEventListener('click', () => {
+          document.getElementById('inviteForm').reset();
+          document.getElementById('fDate').value = nextSun.toISOString().split('T')[0];
+          document.getElementById('fTime').value = '10:00';
+          document.getElementById('fSpeakerName').focus();
+          showToast('Ready for the next speaker & talk.');
+        });
+
+        document.getElementById('btnPreviewAsSpeaker').addEventListener('click', () => {
+          const payload = getFormPayload();
+          if (!payload.tt) {
+            showToast('Enter at least a Talk Title to preview.');
+            return;
+          }
+          activeInvite = { ...payload, status: 'pending' };
+          isPreview = true;
+          switchView('speaker');
+        });
+
+        document.getElementById('btnResetForm').addEventListener('click', () => {
+          document.getElementById('inviteForm').reset();
+          document.getElementById('fDate').value = nextSun.toISOString().split('T')[0];
+          document.getElementById('fTime').value = '10:00';
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            currentFilter = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn').forEach(b => {
+              const active = b.dataset.filter === currentFilter;
+              b.className = active
+                ? 'filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-purple text-white'
+                : 'filter-btn px-3 py-1.5 rounded-lg font-medium bg-jw-bg dark:bg-jw-darkBg text-jw-muted dark:text-jw-darkMuted';
+            });
+            renderHistory();
+          });
+        });
+
+        document.getElementById('historyList').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          const action = btn.dataset.action;
+          const idx = history.findIndex(h => h.id === id);
+          if (idx === -1) return;
+
+          if (action === 'accept') history[idx].status = 'accepted';
+          else if (action === 'decline') history[idx].status = 'declined';
+          else if (action === 'copy') {
+            copyText(history[idx].url || buildInviteUrl(history[idx]), 'Invite link');
+            return;
+          } else if (action === 'delete') {
+            history.splice(idx, 1);
+          }
+          saveStorage(STORAGE_HISTORY, history);
+          renderHistory();
+        });
+
+        const modal = document.getElementById('settingsModal');
+        function openSettings() {
+          document.getElementById('sCoordName').value = settings.coordName || '';
+          document.getElementById('sCoordPhone').value = settings.coordPhone || '';
+          document.getElementById('sBaseUrl').value = settings.baseUrl || '';
+          document.getElementById('sWebhookUrl').value = settings.webhookUrl || '';
+          document.getElementById('sNtfyTopic').value = settings.ntfyTopic || '';
+          modal.classList.remove('hidden');
+        }
+        document.getElementById('btnOpenSettingsInline').addEventListener('click', openSettings);
+        document.getElementById('btnCloseSettings').addEventListener('click', () => modal.classList.add('hidden'));
+        document.getElementById('btnCancelSettings').addEventListener('click', () => modal.classList.add('hidden'));
+        document.getElementById('btnSaveSettings').addEventListener('click', () => {
+          settings.coordName = document.getElementById('sCoordName').value.trim() || 'Talk Coordinator';
+          settings.coordPhone = cleanPhone(document.getElementById('sCoordPhone').value);
+          settings.baseUrl = document.getElementById('sBaseUrl').value.trim();
+          settings.webhookUrl = document.getElementById('sWebhookUrl').value.trim();
+          settings.ntfyTopic = document.getElementById('sNtfyTopic').value.trim();
+          saveStorage(STORAGE_SETTINGS, settings);
+          updateMenuState();
+          modal.classList.add('hidden');
+          showToast('Settings saved!');
+        });
+
+        document.getElementById('btnCopyGasCode').addEventListener('click', () => {
+          const gasCode = `function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  sheet.appendRow([new Date(), data.speaker, data.talkNumber, data.talkTitle, data.date, data.time, data.congregation, data.status, data.note]);
+  MailApp.sendEmail(Session.getActiveUser().getEmail(),
+    "Talk " + data.status.toUpperCase() + ": " + data.speaker,
+    "Brother " + data.speaker + " has " + data.status.toUpperCase() + " talk #" + data.talkNumber + " (" + data.talkTitle + ") on " + data.date + " at " + data.congregation + (data.note ? "\\nNote: " + data.note : "")
+  );
+  return ContentService.createTextOutput("OK");
+}`;
+          copyText(gasCode, 'Google Apps Script');
+        });
+
+        document.getElementById('btnDownloadSw').addEventListener('click', () => {
+          const swContent = `const CACHE_NAME = 'jw-talk-rsvp-v1';
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', (e) => {
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});
+`;
+          const blob = new Blob([swContent], { type: 'application/javascript' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'sw.js';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showToast('sw.js downloaded! Upload alongside index.html.');
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
