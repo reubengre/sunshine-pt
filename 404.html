@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sunshine Talk</title>
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var m = path.match(/^(.*?)\/(linkid-\d+)\/?$/i);
+      if (m) {
+        var base = m[1] || '';
+        window.location.replace(window.location.origin + base + '/?id=' + encodeURIComponent(m[2]));
+      } else {
+        window.location.replace(window.location.origin + '/sunshine-pt/');
+      }
+    })();
+  </script>
+</head>
+<body>Redirecting...</body>
+</html>

@@ -1022,12 +1022,22 @@
         return digits;
       }
 
+      function nextSequentialLinkId(existingList) {
+        let maxNum = 0;
+        (existingList || []).forEach(item => {
+          const m = String(item && item.id || '').match(/^linkid-(\d+)$/i);
+          if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+        });
+        return `linkid-${maxNum + 1}`;
+      }
+
       function buildInviteUrl(payload) {
-        const base = (settings.baseUrl && settings.baseUrl.trim())
+        let base = (settings.baseUrl && settings.baseUrl.trim())
           ? settings.baseUrl.trim().split('?')[0].split('#')[0]
           : window.location.href.split('?')[0].split('#')[0];
-        if (settings.ghToken && !payload.ghToken) {
-          return `${base}?id=${encodeURIComponent(payload.id)}`;
+        if (!base.endsWith('/')) base += '/';
+        if (settings.ghToken) {
+          return `${base}${encodeURIComponent(payload.id)}`;
         }
         return `${base}?t=${encodeInvite(payload)}`;
       }
@@ -1701,8 +1711,9 @@
       }
 
       function getFormPayload() {
+        const nextId = settings.ghToken ? nextSequentialLinkId(history) : ('tk_' + Date.now().toString(36));
         return {
-          id: 'tk_' + Date.now().toString(36),
+          id: nextId,
           sp: document.getElementById('fSpeakerName').value.trim(),
           sph: cleanPhone(document.getElementById('fSpeakerPhone').value),
           tn: document.getElementById('fTalkNum').value.trim(),
@@ -1820,7 +1831,8 @@
 
         const params = new URLSearchParams(window.location.search);
         const token = params.get('t');
-        const talkId = params.get('id');
+        const pathMatch = window.location.pathname.match(/\/(linkid-\d+)\/?$/i);
+        const talkId = params.get('id') || (pathMatch ? pathMatch[1] : null);
 
         if (token) {
           const decoded = decodeInvite(token);
