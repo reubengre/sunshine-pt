@@ -672,6 +672,7 @@
       const STORAGE_SPEAKER_PREFS = 'jw_talk_rsvp_speaker_prefs_v1';
       const STORAGE_SPEAKER_TALKS = 'jw_talk_rsvp_speaker_talks_v1';
       const STORAGE_DELETED_IDS = 'jw_talk_rsvp_deleted_ids_v1';
+      const STORAGE_LAST_LINK_NUM = 'jw_talk_rsvp_last_link_num_v1';
       const STORAGE_HISTORY = 'jw_talk_rsvp_history_v1';
       const STORAGE_BROTHERS = 'jw_talk_rsvp_brothers_v1';
       const STORAGE_THEME = 'jw_talk_rsvp_theme_v1';
@@ -931,18 +932,42 @@
         if (history.length !== prevHist) saveStorage(STORAGE_HISTORY, history);
       }
 
+      const DELETED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+      function pruneDeletedIds() {
+        const now = Date.now();
+        let changed = false;
+        deletedIds = (deletedIds || [])
+          .map(entry => {
+            if (typeof entry === 'string') {
+              changed = true;
+              return { key: entry, ts: now };
+            }
+            return entry;
+          })
+          .filter(entry => {
+            const keep = entry && entry.key && (now - (entry.ts || 0) < DELETED_TTL_MS);
+            if (!keep) changed = true;
+            return keep;
+          });
+        if (changed) saveStorage(STORAGE_DELETED_IDS, deletedIds);
+      }
+
       function isDeletedTalk(t) {
         if (!t) return false;
-        if (t.id && deletedIds.includes(t.id)) return true;
         const k = talkKey(t);
-        return deletedIds.includes(k);
+        const composite = t.id ? `${t.id}::${k}` : k;
+        return deletedIds.some(d => d && (d.key === composite || d.key === k));
       }
 
       function markTalkDeleted(t) {
         if (!t) return;
-        if (t.id && !deletedIds.includes(t.id)) deletedIds.push(t.id);
+        pruneDeletedIds();
+        const now = Date.now();
         const k = talkKey(t);
-        if (k && !deletedIds.includes(k)) deletedIds.push(k);
+        const composite = t.id ? `${t.id}::${k}` : k;
+        if (composite && !deletedIds.some(d => d.key === composite)) deletedIds.push({ key: composite, ts: now });
+        if (k && !deletedIds.some(d => d.key === k)) deletedIds.push({ key: k, ts: now });
         if (deletedIds.length > 200) deletedIds = deletedIds.slice(-200);
         saveStorage(STORAGE_DELETED_IDS, deletedIds);
       }
@@ -1048,12 +1073,14 @@
       }
 
       function nextSequentialLinkId(existingList) {
-        let maxNum = 0;
+        const used = new Set();
         (existingList || []).forEach(item => {
           const m = String(item && item.id || '').match(/^linkid-(\d+)$/i);
-          if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+          if (m) used.add(parseInt(m[1], 10));
         });
-        return `linkid-${maxNum + 1}`;
+        let n = 1;
+        while (used.has(n)) n++;
+        return `linkid-${n}`;
       }
 
       function buildInviteUrl(payload) {
@@ -1844,6 +1871,7 @@
         if (!settings.ntfyTopic) settings.ntfyTopic = DEFAULT_NTFY;
         speakerPrefs = Object.assign(speakerPrefs, loadStorage(STORAGE_SPEAKER_PREFS, {}));
         deletedIds = loadStorage(STORAGE_DELETED_IDS, []);
+        pruneDeletedIds();
         speakerTalks = loadStorage(STORAGE_SPEAKER_TALKS, []).filter(t => !isDeletedTalk(t));
         brothers = loadStorage(STORAGE_BROTHERS, []);
         history = loadStorage(STORAGE_HISTORY, []).filter(t => !isDeletedTalk(t));
@@ -2114,6 +2142,12 @@
         document.getElementById('inviteForm').addEventListener('submit', (e) => {
           e.preventDefault();
           const payload = getFormPayload();
+          const k = talkKey(payload);
+          const composite = `${payload.id}::${k}`;
+          if (deletedIds.some(d => d && (d.key === k || d.key === composite))) {
+            deletedIds = deletedIds.filter(d => d && d.key !== k && d.key !== composite);
+            saveStorage(STORAGE_DELETED_IDS, deletedIds);
+          }
           if (document.getElementById('chkSaveBrother').checked && payload.sp && payload.sph) {
             saveOrUpdateBrother(payload.sp, document.getElementById('fSpeakerPhone').value.trim());
           }
