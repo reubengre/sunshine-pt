@@ -671,6 +671,7 @@
       const STORAGE_SETTINGS = 'jw_talk_rsvp_settings_v1';
       const STORAGE_SPEAKER_PREFS = 'jw_talk_rsvp_speaker_prefs_v1';
       const STORAGE_SPEAKER_TALKS = 'jw_talk_rsvp_speaker_talks_v1';
+      const STORAGE_DELETED_IDS = 'jw_talk_rsvp_deleted_ids_v1';
       const STORAGE_HISTORY = 'jw_talk_rsvp_history_v1';
       const STORAGE_BROTHERS = 'jw_talk_rsvp_brothers_v1';
       const STORAGE_THEME = 'jw_talk_rsvp_theme_v1';
@@ -691,6 +692,7 @@
       };
 
       let speakerTalks = [];
+      let deletedIds = [];
       let outgoingTalks = [];
       let brothers = [];
       let history = [];
@@ -927,6 +929,29 @@
         const prevHist = history.length;
         history = history.filter(t => !isTalkPast(t.d)).sort(compareTalkDates);
         if (history.length !== prevHist) saveStorage(STORAGE_HISTORY, history);
+      }
+
+      function isDeletedTalk(t) {
+        if (!t) return false;
+        if (t.id && deletedIds.includes(t.id)) return true;
+        const k = talkKey(t);
+        return deletedIds.includes(k);
+      }
+
+      function markTalkDeleted(t) {
+        if (!t) return;
+        if (t.id && !deletedIds.includes(t.id)) deletedIds.push(t.id);
+        const k = talkKey(t);
+        if (k && !deletedIds.includes(k)) deletedIds.push(k);
+        if (deletedIds.length > 200) deletedIds = deletedIds.slice(-200);
+        saveStorage(STORAGE_DELETED_IDS, deletedIds);
+      }
+
+      function clearInviteFromUrl() {
+        try {
+          let cleanPath = window.location.pathname.replace(/\/linkid-\d+\/?$/i, '/');
+          window.history.replaceState({}, '', cleanPath);
+        } catch (e) {}
       }
 
       function talkKey(t) {
@@ -1199,7 +1224,7 @@
           if (item && item.id) mergedMap.set(item.id, { ...item });
         });
         remote.forEach(rItem => {
-          if (!rItem || !rItem.id) return;
+          if (!rItem || !rItem.id || isDeletedTalk(rItem)) return;
           const local = mergedMap.get(rItem.id);
           if (local) {
             const remoteHasStatus = rItem.status && rItem.status !== 'pending';
@@ -1818,9 +1843,10 @@
         settings = Object.assign(settings, loadStorage(STORAGE_SETTINGS, {}));
         if (!settings.ntfyTopic) settings.ntfyTopic = DEFAULT_NTFY;
         speakerPrefs = Object.assign(speakerPrefs, loadStorage(STORAGE_SPEAKER_PREFS, {}));
-        speakerTalks = loadStorage(STORAGE_SPEAKER_TALKS, []);
+        deletedIds = loadStorage(STORAGE_DELETED_IDS, []);
+        speakerTalks = loadStorage(STORAGE_SPEAKER_TALKS, []).filter(t => !isDeletedTalk(t));
         brothers = loadStorage(STORAGE_BROTHERS, []);
-        history = loadStorage(STORAGE_HISTORY, []);
+        history = loadStorage(STORAGE_HISTORY, []).filter(t => !isDeletedTalk(t));
         prunePastTalks();
         isCoordUnlocked = loadStorage(SESSION_UNLOCKED, false, true) === true;
 
@@ -1839,7 +1865,7 @@
 
         if (token) {
           const decoded = decodeInvite(token);
-          if (decoded && decoded.tt) {
+          if (decoded && decoded.tt && !isDeletedTalk(decoded)) {
             if (decoded.ghToken) {
               const res = await fetchGitHubTalks(decoded.ghRepo);
               if (res && Array.isArray(res.talks)) {
@@ -1857,7 +1883,7 @@
           const res = await fetchGitHubTalks();
           if (res && Array.isArray(res.talks)) {
             const found = res.talks.find(t => t.id === talkId);
-            if (found) activeInvite = upsertSpeakerTalk(found);
+            if (found && !isDeletedTalk(found)) activeInvite = upsertSpeakerTalk(found);
           }
           switchView('speaker');
         } else if (isCoordUnlocked) {
@@ -1884,12 +1910,16 @@
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           } else if (action === 'remove') {
+            const target = speakerTalks.find(t => talkKey(t) === key);
+            if (target) markTalkDeleted(target);
             speakerTalks = speakerTalks.filter(t => talkKey(t) !== key);
             saveStorage(STORAGE_SPEAKER_TALKS, speakerTalks);
             if (activeInvite && talkKey(activeInvite) === key) {
               activeInvite = speakerTalks[0] || null;
+              clearInviteFromUrl();
             }
             renderSpeakerView();
+            showToast('Talk removed from device.');
           }
         });
 
@@ -2175,7 +2205,9 @@
             copyText(history[idx].url || buildInviteUrl(history[idx]), 'Invite link');
             return;
           } else if (action === 'delete') {
+            markTalkDeleted(history[idx]);
             history.splice(idx, 1);
+            showToast('Talk deleted.');
           }
           saveStorage(STORAGE_HISTORY, history);
           renderHistory();
