@@ -1255,6 +1255,26 @@
         } else {
           speakerView.classList.remove('hidden');
           renderSpeakerView();
+          if (!isPreview && speakerTalks.length > 0) {
+            fetchGitHubTalks().then(res => {
+              if (!res || !Array.isArray(res.talks)) return;
+              let changed = false;
+              speakerTalks.forEach((st, i) => {
+                const match = res.talks.find(r => (st.id && r.id === st.id) || talkKey(r) === talkKey(st));
+                if (match && match.status && match.status !== st.status) {
+                  speakerTalks[i].status = match.status;
+                  if (activeInvite && ((activeInvite.id && activeInvite.id === st.id) || talkKey(activeInvite) === talkKey(st))) {
+                    activeInvite.status = match.status;
+                  }
+                  changed = true;
+                }
+              });
+              if (changed) {
+                saveStorage(STORAGE_SPEAKER_TALKS, speakerTalks);
+                renderSpeakerView();
+              }
+            });
+          }
         }
         updateMenuState();
         if (window.lucide) lucide.createIcons();
@@ -2325,12 +2345,21 @@
 
           const delKey = action === 'delete' ? talkKey(deletedItem) : '';
           if (settings.ghToken && (action === 'accept' || action === 'pending' || action === 'decline' || action === 'delete')) {
-            await saveGitHubTalks((talks) => {
+            const ok = await saveGitHubTalks((talks) => {
               if (action === 'delete') return talks.filter(t => t.id !== id && talkKey(t) !== delKey);
-              const tIdx = talks.findIndex(t => t.id === id);
-              if (tIdx !== -1) talks[tIdx].status = history[idx].status;
+              const item = history[idx];
+              const k = talkKey(item);
+              const tIdx = talks.findIndex(t => t.id === id || talkKey(t) === k);
+              if (tIdx !== -1) {
+                talks[tIdx].status = item.status;
+              } else {
+                const record = { ...item };
+                delete record.ghToken;
+                talks.unshift(record);
+              }
               return talks;
             });
+            if (ok && action !== 'delete') showToast('Updated & synced to GitHub!');
           }
         });
 
