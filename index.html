@@ -431,6 +431,17 @@
             </div>
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-medium mb-1" for="fHostCoordName">Inviting Coordinator Name</label>
+              <input id="fHostCoordName" type="text" placeholder="e.g., Tony Nemri" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1" for="fHostCoordPhone">Inviting Coordinator Mobile</label>
+              <input id="fHostCoordPhone" type="tel" placeholder="e.g., 0401 734 500" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
+            </div>
+          </div>
+
           <div>
             <label class="block text-xs font-medium mb-1" for="fNotes">Notes (optional)</label>
             <input id="fNotes" type="text" placeholder="Optional note for the speaker" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jw-purple" />
@@ -871,7 +882,9 @@
           clean(obj.ghRepo),
           clean(obj.ghToken),
           clean(obj.cn),
-          clean(obj.cp)
+          clean(obj.cp),
+          clean(obj.hcn),
+          clean(obj.hcp)
         ];
         while (fields.length > 0 && !fields[fields.length - 1]) fields.pop();
         return toBase64Url(fields.join('|'));
@@ -896,7 +909,9 @@
             ghRepo: p[10] || '',
             ghToken: p[11] || '',
             cn: p[12] || '',
-            cp: p[13] || ''
+            cp: p[13] || '',
+            hcn: p[14] || '',
+            hcp: p[15] || ''
           };
         } catch (e) {
           return null;
@@ -1352,9 +1367,16 @@
           notesBox.classList.add('hidden');
         }
 
-        document.getElementById('spCoordinatorInfo').textContent = activeInvite.cn
-          ? `Coordinator: ${activeInvite.cn}`
-          : 'Talk Coordinator';
+        const hostName = activeInvite.hcn || '';
+        const hostPhone = activeInvite.hcp || '';
+        if (hostName || hostPhone) {
+          document.getElementById('spCoordinatorInfo').textContent =
+            `Host Coordinator: ${[hostName, hostPhone].filter(Boolean).join(' • ')}`;
+        } else {
+          document.getElementById('spCoordinatorInfo').textContent = activeInvite.cn
+            ? `Coordinator: ${activeInvite.cn}`
+            : 'Talk Coordinator';
+        }
 
         updateSpeakerStatusUI(activeInvite.status || 'pending', activeInvite.replyNote || '');
         renderSpeakerSavedList();
@@ -1405,12 +1427,14 @@
             btnMaps.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
           }
 
-          const coordPhone = activeInvite.cp || settings.coordPhone;
+          const targetPhone = activeInvite.hcp || activeInvite.cp || settings.coordPhone;
+          const targetName = activeInvite.hcn || activeInvite.cn || 'Brother';
           const talkLine = activeInvite.tn ? `#${activeInvite.tn} "${activeInvite.tt}"` : `"${activeInvite.tt}"`;
           const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
-          const replyText = `Hi ${activeInvite.cn || 'Brother'}, I have ${isAcc ? 'ACCEPTED' : 'DECLINED'} the Public Talk:\nSpeaker: ${activeInvite.sp}\nTalk: ${talkLine}\nDate: ${dateText}\nCongregation: ${activeInvite.c}${note ? `\nNote: ${note}` : ''}`;
+          const replyText = `Hi ${targetName}, I have ${isAcc ? 'ACCEPTED' : 'DECLINED'} the Public Talk:\nSpeaker: ${activeInvite.sp}\nTalk: ${talkLine}\nDate: ${dateText}\nCongregation: ${activeInvite.c}${note ? `\nNote: ${note}` : ''}`;
 
-          btnReplySms.href = buildSmsHref(coordPhone, replyText);
+          btnReplySms.href = buildSmsHref(targetPhone, replyText);
+          btnReplySms.innerHTML = `<i data-lucide="message-square" class="w-3.5 h-3.5 text-jw-slate"></i> Message ${activeInvite.hcn ? escapeHtml(activeInvite.hcn) : 'Host Coordinator'}`;
         } else {
           form.classList.remove('hidden');
           panel.classList.add('hidden');
@@ -1759,6 +1783,28 @@
           if (kvLoc) document.getElementById('fLocation').value = kvLoc[1].trim();
         }
 
+        // 5. Inviting Congregation Coordinator Name & Mobile (from Deckhand footer)
+        let hostCoordName = '';
+        const ptCoordIdx = lines.findIndex(l => /Public Talk Coordinator/i.test(l));
+        if (ptCoordIdx > 0) {
+          const prevLine = lines[ptCoordIdx - 1];
+          if (prevLine && !/Warm Christian Love|Regards|Sincerely|Thank you/i.test(prevLine)) {
+            hostCoordName = prevLine.replace(/,$/, '').trim();
+          }
+        }
+        if (!hostCoordName) {
+          const loveMatch = text.match(/Warm Christian Love,?\s*\n+\s*([^\n]+)/i);
+          if (loveMatch && !/Public Talk Coordinator/i.test(loveMatch[1])) {
+            hostCoordName = loveMatch[1].trim();
+          }
+        }
+        if (hostCoordName) document.getElementById('fHostCoordName').value = hostCoordName;
+
+        const mobileMatch = text.match(/(?:Mobile|Phone|Tel|Cell)\s*:?\s*([+\d][\d\s()-]{6,})/i);
+        if (mobileMatch) {
+          document.getElementById('fHostCoordPhone').value = mobileMatch[1].trim();
+        }
+
         showToast('Email parsed! Check details & send.');
       }
 
@@ -1777,6 +1823,8 @@
           n: document.getElementById('fNotes').value.trim(),
           cn: settings.coordName === 'Talk Coordinator' ? '' : settings.coordName,
           cp: cleanPhone(settings.coordPhone),
+          hcn: document.getElementById('fHostCoordName').value.trim(),
+          hcp: cleanPhone(document.getElementById('fHostCoordPhone').value),
           ghRepo: settings.ghRepo || DEFAULT_REPO,
           ghToken: settings.ghToken || '',
           ntfy: settings.ntfyTopic || ''
