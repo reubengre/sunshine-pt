@@ -634,8 +634,12 @@
             <label class="block text-xs font-semibold mb-1" for="sGhToken">GitHub Personal Access Token (Fine-grained)</label>
             <input id="sGhToken" type="password" placeholder="Paste token with Contents: Read & Write" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
             <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted mt-1">
-              Syncs talks &amp; Accept/Decline status to <code class="font-mono">talks.json</code> across all devices and enables short <code class="font-mono">?id=...</code> links.
+              Syncs talks &amp; Accept/Decline status to <code class="font-mono">talks.json</code> from your device.
             </p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1" for="sRelayUrl">Apps Script Relay URL (for short links on speaker phones)</label>
+            <input id="sRelayUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-white dark:bg-jw-darkBg px-3 py-2 text-sm" />
           </div>
         </div>
 
@@ -695,6 +699,7 @@
         baseUrl: '',
         ghRepo: DEFAULT_REPO,
         ghToken: '',
+        relayUrl: '',
         ntfyTopic: DEFAULT_NTFY
       };
 
@@ -1255,18 +1260,22 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      async function syncHistoryFromGitHub() {
+      async function syncHistoryFromGitHub(forceShowAll) {
         const res = await fetchGitHubTalks();
-        if (!res || !Array.isArray(res.talks)) return;
+        if (!res || !Array.isArray(res.talks)) return false;
         const remote = res.talks;
-        if (remote.length === 0) return;
+        if (forceShowAll) {
+          deletedIds = [];
+          saveStorage(STORAGE_DELETED_IDS, deletedIds);
+        }
+        if (remote.length === 0) return true;
 
         const mergedMap = new Map();
         history.forEach(item => {
           if (item && item.id) mergedMap.set(item.id, { ...item });
         });
         remote.forEach(rItem => {
-          if (!rItem || !rItem.id || isDeletedTalk(rItem)) return;
+          if (!rItem || !rItem.id || (!forceShowAll && isDeletedTalk(rItem))) return;
           const local = mergedMap.get(rItem.id);
           if (local) {
             const remoteHasStatus = rItem.status && rItem.status !== 'pending';
@@ -1286,6 +1295,7 @@
         history = Array.from(mergedMap.values()).filter(t => !isTalkPast(t.d)).sort(compareTalkDates);
         saveStorage(STORAGE_HISTORY, history);
         renderHistory();
+        return true;
       }
 
       function renderSpeakerSavedList() {
@@ -1475,10 +1485,11 @@
 
         const ghToken = activeInvite.ghToken || settings.ghToken;
         const ghRepo = activeInvite.ghRepo || settings.ghRepo || DEFAULT_REPO;
+        const relayUrl = activeInvite.relayUrl || settings.relayUrl;
         const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic || DEFAULT_NTFY;
         const notifyStatus = document.getElementById('spNotifyStatus');
 
-        if (!ghToken && !ntfyTopic) {
+        if (!ghToken && !relayUrl && !ntfyTopic) {
           notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Saved on this device. Tap Message Coordinator to notify them.</span>';
           if (window.lucide) lucide.createIcons();
           return;
@@ -1489,6 +1500,22 @@
 
         let syncedGitHub = false;
         let sentNtfy = false;
+
+        if (!ghToken && relayUrl && !isPreview) {
+          try {
+            await fetch(relayUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                id: activeInvite.id,
+                key: talkKey(activeInvite),
+                status: decision,
+                replyNote: note
+              })
+            });
+            syncedGitHub = true;
+          } catch (e) {}
+        }
 
         if (ghToken && !isPreview) {
           syncedGitHub = await saveGitHubTalks((talks) => {
@@ -1827,6 +1854,7 @@
           hcp: cleanPhone(document.getElementById('fHostCoordPhone').value),
           ghRepo: settings.ghRepo || DEFAULT_REPO,
           ghToken: settings.ghToken || '',
+          relayUrl: settings.relayUrl || '',
           ntfy: settings.ntfyTopic || ''
         };
       }
@@ -2034,8 +2062,8 @@
         document.getElementById('btnRefreshOutgoing').addEventListener('click', loadOutgoingTalks);
         document.getElementById('outgoingSearch').addEventListener('input', renderOutgoingList);
         document.getElementById('btnSyncNow').addEventListener('click', async () => {
-          await syncHistoryFromGitHub();
-          showToast('Synced with GitHub!');
+          const ok = await syncHistoryFromGitHub(true);
+          showToast(ok ? 'Synced all talks from GitHub!' : 'Could not reach GitHub.');
         });
 
         document.getElementById('selectSavedBrother').addEventListener('change', (e) => {
@@ -2287,16 +2315,18 @@
             copyText(history[idx].url || buildInviteUrl(history[idx]), 'Invite link');
             return;
           } else if (action === 'delete') {
-            markTalkDeleted(history[idx]);
+            var deletedItem = history[idx];
+            markTalkDeleted(deletedItem);
             history.splice(idx, 1);
             showToast('Talk deleted.');
           }
           saveStorage(STORAGE_HISTORY, history);
           renderHistory();
 
+          const delKey = action === 'delete' ? talkKey(deletedItem) : '';
           if (settings.ghToken && (action === 'accept' || action === 'pending' || action === 'decline' || action === 'delete')) {
             await saveGitHubTalks((talks) => {
-              if (action === 'delete') return talks.filter(t => t.id !== id);
+              if (action === 'delete') return talks.filter(t => t.id !== id && talkKey(t) !== delKey);
               const tIdx = talks.findIndex(t => t.id === id);
               if (tIdx !== -1) talks[tIdx].status = history[idx].status;
               return talks;
@@ -2308,6 +2338,7 @@
         function openSettings() {
           document.getElementById('sGhRepo').value = settings.ghRepo || DEFAULT_REPO;
           document.getElementById('sGhToken').value = settings.ghToken || '';
+          document.getElementById('sRelayUrl').value = settings.relayUrl || '';
           document.getElementById('sCoordName').value = settings.coordName || '';
           document.getElementById('sCoordPhone').value = settings.coordPhone || '';
           document.getElementById('sBaseUrl').value = settings.baseUrl || '';
@@ -2332,6 +2363,7 @@
         document.getElementById('btnSaveSettings').addEventListener('click', () => {
           settings.ghRepo = document.getElementById('sGhRepo').value.trim() || DEFAULT_REPO;
           settings.ghToken = document.getElementById('sGhToken').value.trim();
+          settings.relayUrl = document.getElementById('sRelayUrl').value.trim();
           settings.coordName = document.getElementById('sCoordName').value.trim() || 'Talk Coordinator';
           settings.coordPhone = cleanPhone(document.getElementById('sCoordPhone').value);
           settings.baseUrl = document.getElementById('sBaseUrl').value.trim();
