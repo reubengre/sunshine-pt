@@ -151,6 +151,13 @@
           <i data-lucide="eye" class="w-4 h-4 shrink-0"></i>
           <span>Coordinator Preview</span>
         </div>
+      <div id="relayTestBanner" class="hidden mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 flex items-center justify-between gap-3">
+        <div class="text-xs text-amber-900 dark:text-amber-100">
+          <p class="font-semibold">Relay-Only Test Mode</p>
+          <p class="text-[11px] opacity-90">Local GitHub token is bypassed. Accept/Decline sends directly through your Apps Script relay.</p>
+        </div>
+        <button id="btnExitRelayTest" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold">Exit</button>
+      </div>
         <button id="btnExitPreview" type="button" class="font-semibold underline underline-offset-2 shrink-0">Back</button>
       </div>
 
@@ -654,12 +661,18 @@
           </div>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-semibold" for="sNtfyTopic">Instant Push Alert (ntfy.sh topic)</label>
-            <button id="btnTestNtfy" type="button" class="text-xs font-semibold text-jw-purple dark:text-purple-300 underline">Send Test Alert</button>
+        <div class="p-3 rounded-xl bg-jw-bg dark:bg-jw-darkBg border border-jw-border dark:border-jw-darkBorder space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold">Telegram Bot Alerts</p>
+              <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted">Sends RSVP alerts via your Apps Script relay to <code class="font-mono">@sunshine_pt_alerts_bot</code>.</p>
+            </div>
+            <button id="btnTestTelegram" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-jw-purple hover:bg-jw-purpleDark text-white text-xs font-semibold">Test Telegram Bot</button>
           </div>
-          <input id="sNtfyTopic" type="text" placeholder="sunshine-pt" class="w-full rounded-xl border border-jw-border dark:border-jw-darkBorder bg-jw-bg dark:bg-jw-darkBg px-3 py-2 text-sm" />
+          <div class="pt-2 border-t border-jw-border dark:border-jw-darkBorder flex items-center justify-between gap-2">
+            <p class="text-[11px] text-jw-muted dark:text-jw-darkMuted">Test Accept/Decline using only the relay (ignores your saved GitHub token).</p>
+            <button id="btnOpenRelayTest" type="button" class="shrink-0 px-3 py-1.5 rounded-lg border border-jw-purple/40 text-jw-purple dark:text-purple-300 text-xs font-semibold hover:bg-jw-purple/10">Test as Speaker</button>
+          </div>
         </div>
 
         <div>
@@ -718,6 +731,7 @@
       let activeInvite = null;
       let lastGenerated = null;
       let isPreview = false;
+      let testRelayMode = false;
       let isCoordUnlocked = false;
       let pendingUnlockAction = null;
       let deferredInstallPrompt = null;
@@ -1248,7 +1262,9 @@
           }
           coordView.classList.remove('hidden');
           document.getElementById('previewBanner').classList.add('hidden');
+          document.getElementById('relayTestBanner').classList.add('hidden');
           isPreview = false;
+          testRelayMode = false;
           syncHistoryFromGitHub();
         } else if (mode === 'outgoing') {
           outgoingView.classList.remove('hidden');
@@ -1368,6 +1384,7 @@
         const previewBanner = document.getElementById('previewBanner');
 
         previewBanner.classList.toggle('hidden', !isPreview);
+        document.getElementById('relayTestBanner').classList.toggle('hidden', !testRelayMode || isPreview);
 
         if (!activeInvite && !isPreview && speakerTalks.length > 0) {
           activeInvite = speakerTalks[0];
@@ -1504,7 +1521,7 @@
 
         updateSpeakerStatusUI(decision, note);
 
-        const ghToken = activeInvite.ghToken || settings.ghToken;
+        const ghToken = testRelayMode ? '' : (activeInvite.ghToken || settings.ghToken);
         const ghRepo = activeInvite.ghRepo || settings.ghRepo || DEFAULT_REPO;
         const relayUrl = activeInvite.relayUrl || settings.relayUrl || DEFAULT_RELAY_URL;
         const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic || DEFAULT_NTFY;
@@ -1594,14 +1611,15 @@
           }, ghToken, ghRepo);
         }
 
+        const viaLabel = testRelayMode ? ' via Apps Script relay' : '';
         if (syncedGitHub && (sentNtfy || !cleanTopic)) {
-          notifyStatus.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced! Coordinator has been notified.</span>';
+          notifyStatus.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced${viaLabel}! Coordinator has been notified on Telegram.</span>`;
         } else if (syncedGitHub) {
-          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Saved to GitHub, but push alert failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Saved to GitHub${viaLabel}, but Telegram alert failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
         } else if (sentNtfy) {
-          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Coordinator notified, but GitHub sync failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Telegram alert sent, but GitHub sync failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
         } else {
-          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}. Tap Message Coordinator below.</span>`;
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub${viaLabel}${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}. Tap Message Coordinator below.</span>`;
         }
         if (window.lucide) lucide.createIcons();
       }
@@ -2003,6 +2021,9 @@
         const token = params.get('t');
         const pathMatch = window.location.pathname.match(/\/(linkid-\d+)\/?$/i);
         const talkId = params.get('id') || (pathMatch ? pathMatch[1] : null);
+        if (params.get('testRelay') === '1' || params.get('asSpeaker') === '1') {
+          testRelayMode = true;
+        }
 
         if (token) {
           const decoded = decodeInvite(token);
@@ -2384,28 +2405,29 @@
         function openSettings() {
           document.getElementById('sGhRepo').value = settings.ghRepo || DEFAULT_REPO;
           document.getElementById('sGhToken').value = settings.ghToken || '';
-          document.getElementById('sRelayUrl').value = settings.relayUrl || '';
+          document.getElementById('sRelayUrl').value = settings.relayUrl || DEFAULT_RELAY_URL;
           document.getElementById('sCoordName').value = settings.coordName || '';
           document.getElementById('sCoordPhone').value = settings.coordPhone || '';
           document.getElementById('sBaseUrl').value = settings.baseUrl || '';
-          document.getElementById('sNtfyTopic').value = settings.ntfyTopic || '';
           modal.classList.remove('hidden');
         }
         document.getElementById('btnOpenSettingsInline').addEventListener('click', openSettings);
         document.getElementById('btnCloseSettings').addEventListener('click', () => modal.classList.add('hidden'));
         document.getElementById('btnCancelSettings').addEventListener('click', () => modal.classList.add('hidden'));
-        document.getElementById('btnTestNtfy').addEventListener('click', async () => {
-          const topic = (document.getElementById('sNtfyTopic').value.trim() || DEFAULT_NTFY).replace(/[^a-zA-Z0-9_-]/g, '');
+        document.getElementById('btnTestTelegram').addEventListener('click', async () => {
+          const btn = document.getElementById('btnTestTelegram');
           const relay = (document.getElementById('sRelayUrl').value.trim() || settings.relayUrl || DEFAULT_RELAY_URL);
+          const origLabel = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = 'Sending...';
           try {
             const res = await fetch(relay, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
                 action: 'ntfy_only',
-                ntfyTopic: topic,
                 ntfyTitle: 'Test Alert',
-                ntfyMessage: 'Sunshine Talk RSVP notifications are working!',
+                ntfyMessage: 'Sunshine Talk Telegram Bot alerts are working!',
                 ntfyTags: 'bell'
               })
             });
@@ -2413,24 +2435,49 @@
             let data = null;
             try { data = JSON.parse(text); } catch (parseErr) {}
             if (res.ok && data && data.ok) {
-              showToast(`Test alert sent to ntfy.sh/${topic}!`);
+              showToast('Test alert sent to Telegram!');
             } else {
-              const reason = (data && (data.error || (data.ntfy && data.ntfy.status))) ? (data.error || `ntfy HTTP ${data.ntfy.status}`) : `HTTP ${res.status}`;
-              showToast(`Test alert failed (${reason}). Check Apps Script deployment.`);
+              const reason = (data && (data.error || (data.ntfy && data.ntfy.status))) ? (data.error || `HTTP ${data.ntfy.status}`) : `HTTP ${res.status}`;
+              showToast(`Telegram test failed (${reason}).`);
             }
           } catch (e) {
             showToast('Could not reach Apps Script relay.');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = origLabel;
           }
+        });
+
+        document.getElementById('btnOpenRelayTest').addEventListener('click', async () => {
+          const res = await fetchGitHubTalks();
+          const pool = (res && Array.isArray(res.talks) && res.talks.length > 0) ? res.talks : history;
+          const candidate = pool.find(t => t && t.id && !isTalkPast(t.d)) || pool[0];
+          if (!candidate) {
+            showToast('No talks found to test yet.');
+            return;
+          }
+          modal.classList.add('hidden');
+          isPreview = false;
+          testRelayMode = true;
+          activeInvite = { ...candidate };
+          delete activeInvite.ghToken;
+          switchView('speaker');
+          showToast('Relay-Only Test Mode active.');
+        });
+
+        document.getElementById('btnExitRelayTest').addEventListener('click', () => {
+          testRelayMode = false;
+          document.getElementById('relayTestBanner').classList.add('hidden');
+          switchView('coordinator');
         });
 
         document.getElementById('btnSaveSettings').addEventListener('click', () => {
           settings.ghRepo = document.getElementById('sGhRepo').value.trim() || DEFAULT_REPO;
           settings.ghToken = document.getElementById('sGhToken').value.trim();
-          settings.relayUrl = document.getElementById('sRelayUrl').value.trim();
+          settings.relayUrl = document.getElementById('sRelayUrl').value.trim() || DEFAULT_RELAY_URL;
           settings.coordName = document.getElementById('sCoordName').value.trim() || 'Talk Coordinator';
           settings.coordPhone = cleanPhone(document.getElementById('sCoordPhone').value);
           settings.baseUrl = document.getElementById('sBaseUrl').value.trim();
-          settings.ntfyTopic = document.getElementById('sNtfyTopic').value.trim();
           saveStorage(STORAGE_SETTINGS, settings);
           updateMenuState();
           modal.classList.add('hidden');
