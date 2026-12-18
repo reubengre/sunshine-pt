@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Sunshine Talk" />
   <meta name="description" content="Public Talk Schedule & Speaker RSVP Portal" />
-  <link id="pwaManifestLink" rel="manifest" href="./manifest.webmanifest" />
-  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link id="pwaManifestLink" rel="manifest" href="data:application/manifest+json,{}" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%235B3C88'/%3E%3Cpath d='M136 144c0-17.7 14.3-32 32-32h72c17.7 0 32 14.3 32 32v232c-12-10-28-16-46-16h-58c-17.7 0-32 14.3-32 32V144zm240 0c0-17.7-14.3-32-32-32h-72c-17.7 0-32 14.3-32 32v232c12-10 28-16 46-16h58c17.7 0 32 14.3 32 32V144z' fill='none' stroke='%23ffffff' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>Sunshine Talk</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -683,6 +683,7 @@
       const COORD_PASSWORD = ['jwkh', '3020'].join('');
       const DEFAULT_REPO = 'reubengre/sunshine-pt';
       const DEFAULT_NTFY = 'sunshine-pt';
+      const DEFAULT_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzGHBfCa1et3VhT3LAgf0gdbbVU2SBRNRzYpKCKuLdeScDey2h_x5dFiKdxAa2QkSG_/exec';
       const STORAGE_SETTINGS = 'jw_talk_rsvp_settings_v1';
       const STORAGE_SPEAKER_PREFS = 'jw_talk_rsvp_speaker_prefs_v1';
       const STORAGE_SPEAKER_TALKS = 'jw_talk_rsvp_speaker_talks_v1';
@@ -699,7 +700,7 @@
         baseUrl: '',
         ghRepo: DEFAULT_REPO,
         ghToken: '',
-        relayUrl: '',
+        relayUrl: DEFAULT_RELAY_URL,
         ntfyTopic: DEFAULT_NTFY
       };
 
@@ -738,7 +739,7 @@
             ]
           };
           const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-          if (window.location.protocol !== 'https:') document.getElementById('pwaManifestLink').href = URL.createObjectURL(blob);
+          document.getElementById('pwaManifestLink').href = URL.createObjectURL(blob);
         } catch (e) {}
 
         if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
@@ -1505,11 +1506,18 @@
 
         const ghToken = activeInvite.ghToken || settings.ghToken;
         const ghRepo = activeInvite.ghRepo || settings.ghRepo || DEFAULT_REPO;
-        const relayUrl = activeInvite.relayUrl || settings.relayUrl;
+        const relayUrl = activeInvite.relayUrl || settings.relayUrl || DEFAULT_RELAY_URL;
         const ntfyTopic = activeInvite.ntfy || settings.ntfyTopic || DEFAULT_NTFY;
+        const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
+        const talkSummary = `${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
+        const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
+        const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
+        const pushTitle = `Talk ${statusUpper}: ${activeInvite.sp}`;
+        const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
+        const pushTags = decision === 'accepted' ? 'white_check_mark' : 'x';
         const notifyStatus = document.getElementById('spNotifyStatus');
 
-        if (!ghToken && !relayUrl && !ntfyTopic) {
+        if (!ghToken && !relayUrl && !cleanTopic) {
           notifyStatus.innerHTML = '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Saved on this device. Tap Message Coordinator to notify them.</span>';
           if (window.lucide) lucide.createIcons();
           return;
@@ -1521,19 +1529,25 @@
         let syncedGitHub = false;
         let sentNtfy = false;
 
-        if (!ghToken && relayUrl && !isPreview) {
+        if (relayUrl && !isPreview) {
           try {
             await fetch(relayUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
+                action: ghToken ? 'ntfy_only' : 'respond',
                 id: activeInvite.id,
                 key: talkKey(activeInvite),
                 status: decision,
-                replyNote: note
+                replyNote: note,
+                ntfyTopic: cleanTopic,
+                ntfyTitle: pushTitle,
+                ntfyMessage: pushBody,
+                ntfyTags: pushTags
               })
             });
-            syncedGitHub = true;
+            if (!ghToken) syncedGitHub = true;
+            if (cleanTopic) sentNtfy = true;
           } catch (e) {}
         }
 
@@ -1563,23 +1577,6 @@
             }
             return talks;
           }, ghToken, ghRepo);
-        }
-
-        if (ntfyTopic) {
-          try {
-            const talkSummary = `${activeInvite.tn ? '#' + activeInvite.tn + ' ' : ''}${activeInvite.tt}`;
-            const dateText = formatDisplayDate(activeInvite.d, activeInvite.tm);
-            const statusUpper = decision === 'accepted' ? 'ACCEPTED' : 'DECLINED';
-            const cleanTopic = ntfyTopic.replace(/[^a-zA-Z0-9_-]/g, '');
-            const pushBody = `Brother ${activeInvite.sp} ${statusUpper} talk: ${talkSummary} (${dateText} @ ${activeInvite.c})${note ? ' — Note: ' + note : ''}`;
-            const ntfyTitle = encodeURIComponent(`Talk ${statusUpper}: ${activeInvite.sp}`);
-            const ntfyMsg = encodeURIComponent(pushBody);
-            const ntfyTags = decision === 'accepted' ? 'white_check_mark' : 'x';
-            await fetch(`https://ntfy.sh/${cleanTopic}/publish?title=${ntfyTitle}&message=${ntfyMsg}&tags=${ntfyTags}`, {
-              mode: 'no-cors'
-            });
-            sentNtfy = true;
-          } catch (e) {}
         }
 
         if (syncedGitHub || sentNtfy) {
@@ -1965,6 +1962,7 @@
         initPwaManifest();
         settings = Object.assign(settings, loadStorage(STORAGE_SETTINGS, {}));
         if (!settings.ntfyTopic) settings.ntfyTopic = DEFAULT_NTFY;
+        if (!settings.relayUrl) settings.relayUrl = DEFAULT_RELAY_URL;
         speakerPrefs = Object.assign(speakerPrefs, loadStorage(STORAGE_SPEAKER_PREFS, {}));
         deletedIds = loadStorage(STORAGE_DELETED_IDS, []);
         pruneDeletedIds();
@@ -2379,13 +2377,22 @@
         document.getElementById('btnCancelSettings').addEventListener('click', () => modal.classList.add('hidden'));
         document.getElementById('btnTestNtfy').addEventListener('click', async () => {
           const topic = (document.getElementById('sNtfyTopic').value.trim() || DEFAULT_NTFY).replace(/[^a-zA-Z0-9_-]/g, '');
+          const relay = (document.getElementById('sRelayUrl').value.trim() || settings.relayUrl || DEFAULT_RELAY_URL);
           try {
-            await fetch(`https://ntfy.sh/${topic}/publish?title=${encodeURIComponent('Test Alert')}&message=${encodeURIComponent('Public Talk RSVP notifications are working!')}&tags=bell`, {
-              mode: 'no-cors'
+            await fetch(relay, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'ntfy_only',
+                ntfyTopic: topic,
+                ntfyTitle: 'Test Alert',
+                ntfyMessage: 'Sunshine Talk RSVP notifications are working!',
+                ntfyTags: 'bell'
+              })
             });
-            showToast(`Test alert sent to ntfy.sh/${topic}!`);
+            showToast(`Test alert sent via relay to ntfy.sh/${topic}!`);
           } catch (e) {
-            showToast('Could not reach ntfy.sh.');
+            showToast('Could not reach Apps Script relay.');
           }
         });
 
