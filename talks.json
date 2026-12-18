@@ -1,27 +1,5 @@
 [
   {
-    "id": "linkid-1",
-    "sp": "Joel",
-    "sph": "0401839120",
-    "tn": "10",
-    "tt": "Whose Friendship Will You Choose?",
-    "d": "2026-12-19",
-    "tm": "10:00",
-    "c": "Sunshine",
-    "l": "",
-    "n": "",
-    "cn": "Reuben Greenhalgh",
-    "cp": "0423472200",
-    "hcn": "",
-    "hcp": "",
-    "ghRepo": "reubengre/sunshine-pt",
-    "relayUrl": "https://script.google.com/macros/s/AKfycbwGcJu4zyb2n9rAPsPb9zNPIRZiAhY3Mm6dEy5YFZiA5O1ZXieA4qJ7aBqWJjhUehLP/exec",
-    "ntfy": "sunshine-pt",
-    "status": "accepted",
-    "replyNote": "",
-    "respondedAt": "2026-12-18T11:09:26.629Z"
-  },
-  {
     "id": "linkid-5",
     "sp": "Brenton Riggs",
     "sph": "0432321067",
