@@ -1528,10 +1528,11 @@
 
         let syncedGitHub = false;
         let sentNtfy = false;
+        let relayError = '';
 
         if (relayUrl && !isPreview) {
           try {
-            await fetch(relayUrl, {
+            const relayRes = await fetch(relayUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
@@ -1546,9 +1547,23 @@
                 ntfyTags: pushTags
               })
             });
-            if (!ghToken) syncedGitHub = true;
-            if (cleanTopic) sentNtfy = true;
-          } catch (e) {}
+            const relayText = await relayRes.text();
+            let relayData = null;
+            try { relayData = JSON.parse(relayText); } catch (parseErr) {}
+            if (relayRes.ok && relayData) {
+              if (!ghToken) syncedGitHub = !!relayData.updated;
+              if (cleanTopic) {
+                sentNtfy = relayData.ntfy ? !!relayData.ntfy.ok : !!relayData.ok;
+              }
+              if (!relayData.ok) {
+                relayError = relayData.error || relayData.step || 'Relay returned ok=false';
+              }
+            } else {
+              relayError = `Relay HTTP ${relayRes.status}`;
+            }
+          } catch (e) {
+            relayError = e && e.message ? e.message : 'Network error';
+          }
         }
 
         if (ghToken && !isPreview) {
@@ -1579,10 +1594,14 @@
           }, ghToken, ghRepo);
         }
 
-        if (syncedGitHub || sentNtfy) {
-          notifyStatus.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced! Coordinator can now see your response.</span>';
+        if (syncedGitHub && (sentNtfy || !cleanTopic)) {
+          notifyStatus.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i><span>Synced! Coordinator has been notified.</span>';
+        } else if (syncedGitHub) {
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Saved to GitHub, but push alert failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
+        } else if (sentNtfy) {
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i><span>Coordinator notified, but GitHub sync failed${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}.</span>`;
         } else {
-          notifyStatus.innerHTML = '<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub. Tap Message Coordinator below.</span>';
+          notifyStatus.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Could not sync to GitHub${relayError ? ' (' + escapeHtml(relayError) + ')' : ''}. Tap Message Coordinator below.</span>`;
         }
         if (window.lucide) lucide.createIcons();
       }
@@ -2379,7 +2398,7 @@
           const topic = (document.getElementById('sNtfyTopic').value.trim() || DEFAULT_NTFY).replace(/[^a-zA-Z0-9_-]/g, '');
           const relay = (document.getElementById('sRelayUrl').value.trim() || settings.relayUrl || DEFAULT_RELAY_URL);
           try {
-            await fetch(relay, {
+            const res = await fetch(relay, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
@@ -2390,7 +2409,15 @@
                 ntfyTags: 'bell'
               })
             });
-            showToast(`Test alert sent via relay to ntfy.sh/${topic}!`);
+            const text = await res.text();
+            let data = null;
+            try { data = JSON.parse(text); } catch (parseErr) {}
+            if (res.ok && data && data.ok) {
+              showToast(`Test alert sent to ntfy.sh/${topic}!`);
+            } else {
+              const reason = (data && (data.error || (data.ntfy && data.ntfy.status))) ? (data.error || `ntfy HTTP ${data.ntfy.status}`) : `HTTP ${res.status}`;
+              showToast(`Test alert failed (${reason}). Check Apps Script deployment.`);
+            }
           } catch (e) {
             showToast('Could not reach Apps Script relay.');
           }
